@@ -154,6 +154,20 @@
   .msg{position:absolute;left:30px;right:30px;bottom:26px;font-size:12px;color:#c2410c;text-align:center;pointer-events:none}
   .mrow.quiz{cursor:pointer}
   .mrow .qthumb{width:38px;height:38px;border-radius:8px;object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(80,60,140,.2);flex:none}
+  /* ---- 12월 크리스마스 (src/season.js 에서 켜고 끔) ---- */
+  body.xmas .memo{background:#FFF8EE !important}
+  body.xmas .memo::before{content:'';position:absolute;left:10px;right:10px;top:5px;height:7px;border-radius:4px;z-index:2;background:repeating-linear-gradient(90deg,#d64545 0 14px,#2f8f5b 14px 28px,#f2c14e 28px 34px)}
+  body.xmas .frame{filter:hue-rotate(95deg) saturate(1.25)}
+  body.xmas .title{color:#b3261e}
+  body.xmas .head .h1{color:#1f6b45}
+  body.xmas .head .date{color:#9a6b2f}
+  body.xmas #list li{border-bottom-color:rgba(214,69,69,.28)}
+  body.xmas .frz{background:rgba(255,255,255,.75);border-color:rgba(214,69,69,.35);color:#b3261e}
+  body.xmas .frz.on .sw{background:#2f8f5b}
+  .snowfall{position:absolute;left:20px;top:59px;width:360px;height:391px;overflow:hidden;border-radius:9px;pointer-events:none}
+  .snowfall i{position:absolute;top:-16px;font-style:normal;color:#a9c8ee;text-shadow:0 0 1px #fff,0 0 3px #fff;animation:snowfall linear infinite;will-change:transform}
+  @keyframes snowfall{0%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(var(--dx),205px) rotate(180deg)}100%{transform:translate(calc(var(--dx) * -0.4),410px) rotate(360deg)}}
+  .sdeco{position:absolute;left:0;top:-5px;width:400px;height:480px;pointer-events:none;z-index:40}
 </style>
 </head>
 <body>

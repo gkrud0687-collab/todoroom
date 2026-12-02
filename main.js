@@ -594,6 +594,17 @@ async function snapTest(outDir) {
     const tj = (c) => todoWin.webContents.executeJavaScript(c);
     await tj(`window.__todoroomDebug.p6(${JSON.stringify({ users: { me: { name: '하경', char: 'black_cat' }, f1: { name: '민지', char: 'hamster' } }, online: {}, trash: {}, items: [], mail: { quiz_q1: { type: 'quiz', from: 'f2', name: '수아', char: 'squirrel', ts: now - 3600000, read: false, img, answer: '바나나', qname: '민지', qchar: 'hamster', qfrom: 'f1', ended: 'win', winner: '수아' }, m2: { type: 'megaphone', reply: true, toName: '민지', from: 'f2', name: '수아', char: 'squirrel', text: '나도!', ts: now - 7200000, read: true } } })}); document.querySelector('#mailPanel').classList.add('show');`);
     await wait(500); await shot(todoWin, 'p15_mail');
+  } else if (process.env.TODOROOM_P16) {
+    const now = Date.now();
+    const users = { me: { name: '하경', char: 'black_cat' } };
+    const items = [
+      { id: 'a', text: '로판 설정집 1장 쓰기', done: true, createdAt: now - 3600000 },
+      { id: 'b', text: '캐릭터 프로필 작성', done: false, createdAt: now - 3500000 },
+      { id: 'c', text: '신춘문예 시 퇴고', done: false, createdAt: now - 3400000, elapsed: 2742000 },
+    ];
+    const tj = (c) => todoWin.webContents.executeJavaScript(c);
+    await tj(`window.__todoroomDebug.p6(${JSON.stringify({ users, online: {}, mail: {}, trash: {}, items })})`);
+    await wait(1500); await shot(todoWin, 'p16_a'); await wait(1500); await shot(todoWin, 'p16_b'); await wait(1500); await shot(todoWin, 'p16_c');
   } else if (process.env.TODOROOM_P14) {
     const now = Date.now();
     const users = { me: { name: '육몽', char: 'hamster' }, f1: { name: '민지', char: 'black_cat' } };

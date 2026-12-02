@@ -9,6 +9,8 @@ const K = SIZE / 512; // frame px -> screen px
 const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 // some characters are drawn bigger inside their frames; shrink them on screen around the feet line
 const CHAR_SCALE = { black_cat: 0.85 };
+// seasonal accessory (12월 산타 모자): shown only while standing, walking or sitting; follows the head per frame
+import ACC from './acc.json';
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
 let frozen = false;
 const lastSpot = new Map(); // uid -> x where a friend's character last stood
@@ -67,6 +69,9 @@ class Pet {
     this.stuck = el('img', { class: 'stuck', alt: '', draggable: 'false' });
     this.dizzy = el('img', { class: 'dizzy', src: 'assets/props/hit_effect_dizzy.png', alt: '', draggable: 'false' });
     this.drops = el('img', { class: 'drops', src: 'assets/props/wet_drops.png', alt: '', draggable: 'false' });
+    this.accInfo = ACC && ACC.active && ACC.chars && ACC.chars[char];
+    this.acc = el('img', { class: 'spr acc', alt: '', draggable: 'false' });
+    if (this.accInfo) this.acc.src = this.accInfo.src; else this.acc.style.display = 'none';
     this.hit = el('div', { class: 'hit', title: me ? '클릭: 신나요! · 두 번 클릭: 할 일 창 · 꾹 눌러 옮기기 · 오른쪽 클릭: 메뉴' : `${name} · 클릭: 오늘 할 일, 던지기, 축하하기` });
     this.tag = el('div', { class: 'tag' });
     this.focus = null; this.away = false;
@@ -82,8 +87,9 @@ class Pet {
       const sz = SIZE * this.scale;
       this.node.style.setProperty('--dy', `${Math.round((FOOT - SIZE * 0.36) * (1 - this.scale))}px`); // head is lower → move tag/stars/drops down too
       Object.assign(this.img.style, { inset: 'auto', left: `${(SIZE - sz) / 2}px`, top: `${FOOT * (1 - this.scale)}px`, width: `${sz}px`, height: `${sz}px` });
+      Object.assign(this.acc.style, { inset: 'auto', left: `${(SIZE - sz) / 2}px`, top: `${FOOT * (1 - this.scale)}px`, width: `${sz}px`, height: `${sz}px` });
     }
-    this.node.append(this.img, this.held, this.stuck, this.dizzy, this.drops, this.hit, this.tag, this.bubble, this.badge);
+    this.node.append(this.img, this.acc, this.held, this.stuck, this.dizzy, this.drops, this.hit, this.tag, this.bubble, this.badge);
     this.hit._pet = this;
     stage.append(this.node);
     this.renderTag();
@@ -291,6 +297,16 @@ class Pet {
     if (state === 'fall') return a.held || a.idle;
     return a[state] && a[state].length ? a[state] : a.idle;
   }
+  drawAcc(src, flip) {
+    const m = /_([a-z]+_\d+)\.png$/.exec(src || '');
+    const key = m ? m[1] : '';
+    const off = !this.anim && key && ACC.states.includes(key.split('_')[0]) ? this.accInfo.offsets[key] : null;
+    if (!off) { if (this.acc.style.visibility !== 'hidden') this.acc.style.visibility = 'hidden'; return; }
+    const k = K * this.scale;
+    const t = `${Math.round((flip ? -off[0] : off[0]) * k)}px ${Math.round(off[1] * k)}px`;
+    if (this.acc.style.translate !== t) this.acc.style.translate = t;
+    if (this.acc.style.visibility !== 'visible') this.acc.style.visibility = 'visible';
+  }
   draw() {
     let src;
     if (this.anim) src = this.anim.list[this.anim.seq[Math.min(this.anim.i, this.anim.seq.length - 1)][0]] || this.anim.list[0];
@@ -302,6 +318,7 @@ class Pet {
     }
     if (src !== this.frameSrc) { this.img.src = src; this.frameSrc = src; }
     const flip = (this.state === 'walk' || this.anim) && this.dir < 0;
+    if (this.accInfo) this.drawAcc(src, flip);
     this.node.classList.toggle('flip', flip);
     this.node.style.transform = `translate(${Math.round(this.x)}px, ${Math.round(this.y - FOOT)}px)`;
     if (this.pop) placePop(this);

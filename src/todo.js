@@ -4,6 +4,7 @@ import { db, auth, loginEmail, ensureUser, manifest, MEMO_COLORS, MAX_TODOS, MAX
 import { play, setSoundSettings, getSoundSettings } from './sound.js';
 import { sendEvent, sendMail, MOOD_MAX, MEGA_MAX, MEGA_COOLDOWN, THROW_COOLDOWN, REWARD, giftById, monthKey, pomoSettings, MAIL_KEEP, NOTE_MAX, NOTE_COOLDOWN, TRASH_KEEP_MS, dndActive, dndUntilText, PRANKS, NICK_MAX, sendPrank } from './events.js';
 import { fmtDuration, elapsedOf, RETENTION_MS, dayKey } from './time.js';
+import { applyTodoSeason } from './season.js';
 
 const $ = (s) => document.querySelector(s);
 const msg = (t) => { $('#msg').textContent = t || ''; };
@@ -773,6 +774,7 @@ async function main() {
   buildLook();
   applyColor(config.color || MEMO_COLORS[0]);
   applyFont();
+  applyTodoSeason();
   if (config.char && manifest[config.char]) $('#face').src = manifest[config.char].face;
   $('#hello').textContent = config.name ? `${config.name}의 오늘 할 일` : '오늘 할 일';
   render();
