@@ -688,6 +688,8 @@ async function snapTest(outDir) {
     for (const st of ['idle', 'walk', 'sit', 'work', 'happy', 'hit']) {
       await pj(`window.__todoroomDebug.lineup('${st}')`); await wait(900); await shot(petWin, 'p9_' + st);
     }
+    await pj(`window.__todoroomDebug.lineup('walk'); ['l1','l2','l3','l4'].forEach((k) => { window.__todoroomDebug._pet(k).dir = -1; })`); await wait(700); await shot(petWin, 'p9_walkL');
+    await pj(`window.__todoroomDebug.lineup('sit')`); for (let i = 0; i < 4; i++) { await wait(700); await shot(petWin, 'p9_sit' + i); }
   } else if (process.env.TODOROOM_P10) {
     const pj = (c) => petWin.webContents.executeJavaScript(c);
     const st = () => pj(`[...['l1','l2','l3','l4']].map(k=>{const p=window.__todoroomDebug._pet(k);return p.name+' x='+Math.round(p.x)+' '+p.state}).join(' | ')`);

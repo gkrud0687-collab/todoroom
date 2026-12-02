@@ -71,7 +71,7 @@ class Pet {
     this.drops = el('img', { class: 'drops', src: 'assets/props/wet_drops.png', alt: '', draggable: 'false' });
     this.accInfo = ACC && ACC.active && ACC.chars && ACC.chars[char];
     this.acc = el('img', { class: 'spr acc', alt: '', draggable: 'false' });
-    if (this.accInfo) this.acc.src = this.accInfo.src; else this.acc.style.display = 'none';
+    if (this.accInfo) { this.acc.src = this.accInfo.front; this.accSrc = this.accInfo.front; } else this.acc.style.display = 'none';
     this.hit = el('div', { class: 'hit', title: me ? '클릭: 신나요! · 두 번 클릭: 할 일 창 · 꾹 눌러 옮기기 · 오른쪽 클릭: 메뉴' : `${name} · 클릭: 오늘 할 일, 던지기, 축하하기` });
     this.tag = el('div', { class: 'tag' });
     this.focus = null; this.away = false;
@@ -302,6 +302,9 @@ class Pet {
     const key = m ? m[1] : '';
     const off = !this.anim && key && ACC.states.includes(key.split('_')[0]) ? this.accInfo.offsets[key] : null;
     if (!off) { if (this.acc.style.visibility !== 'hidden') this.acc.style.visibility = 'hidden'; return; }
+    // walking is drawn from the side, so a side-view accessory is used there when there is one
+    const want = key.startsWith('walk') && this.accInfo.side ? this.accInfo.side : this.accInfo.front;
+    if (want !== this.accSrc) { this.acc.src = want; this.accSrc = want; }
     const k = K * this.scale;
     const t = `${Math.round((flip ? -off[0] : off[0]) * k)}px ${Math.round(off[1] * k)}px`;
     if (this.acc.style.translate !== t) this.acc.style.translate = t;

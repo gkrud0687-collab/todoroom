@@ -1,6 +1,6 @@
 {
- "name": "santa",
- "note": "12월 산타 모자. 지울 때: active를 false로 (또는 이 파일과 assets/acc 삭제)",
+ "name": "december",
+ "note": "12월 소품. 끌 때: active를 false로. 서기(idle)·앉기(sit)는 front 그림, 걷기(walk)는 side 그림(없으면 front)",
  "active": true,
  "states": [
   "idle",
@@ -9,7 +9,8 @@
  ],
  "chars": {
   "black_cat": {
-   "src": "assets/acc/black_cat_santa.png",
+   "front": "assets/acc/black_cat_scarf_front.png",
+   "side": "assets/acc/black_cat_scarf_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -32,33 +33,34 @@
      28
     ],
     "walk_01": [
-     2,
-     9
+     0,
+     0
     ],
     "walk_02": [
-     -2,
-     7
+     -4,
+     -2
     ],
     "walk_03": [
-     -3,
-     9
+     -5,
+     0
     ],
     "walk_04": [
-     8,
-     -9
+     6,
+     -18
     ],
     "walk_05": [
-     8,
-     -7
+     6,
+     -16
     ],
     "walk_06": [
-     -2,
-     -8
+     -4,
+     -17
     ]
    }
   },
   "hamster": {
-   "src": "assets/acc/hamster_santa.png",
+   "front": "assets/acc/hamster_scarf_front.png",
+   "side": "assets/acc/hamster_scarf_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -74,36 +76,37 @@
     ],
     "sit_01": [
      6,
-     40
+     60
     ],
     "sit_02": [
      26,
-     18
+     53
     ],
     "walk_01": [
-     13,
-     12
+     0,
+     0
     ],
     "walk_02": [
+     3,
+     -4
+    ],
+    "walk_03": [
+     18,
+     11
+    ],
+    "walk_04": [
      16,
      8
     ],
-    "walk_03": [
-     31,
-     23
-    ],
-    "walk_04": [
-     29,
-     20
-    ],
     "walk_05": [
-     14,
-     23
+     1,
+     11
     ]
    }
   },
   "squirrel": {
-   "src": "assets/acc/squirrel_santa.png",
+   "front": "assets/acc/squirrel_scarf_front.png",
+   "side": "assets/acc/squirrel_scarf_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -123,32 +126,33 @@
     ],
     "sit_02": [
      34,
-     53
+     61
     ],
     "walk_01": [
-     26,
-     27
+     0,
+     0
     ],
     "walk_02": [
-     26,
-     18
+     0,
+     -9
     ],
     "walk_03": [
-     26,
-     22
+     0,
+     -5
     ],
     "walk_04": [
-     14,
-     34
+     -12,
+     7
     ],
     "walk_05": [
-     10,
-     30
+     -16,
+     3
     ]
    }
   },
   "chick": {
-   "src": "assets/acc/chick_santa.png",
+   "front": "assets/acc/chick_santa.png",
+   "side": null,
    "offsets": {
     "idle_01": [
      0,
