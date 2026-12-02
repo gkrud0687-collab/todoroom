@@ -302,8 +302,8 @@ class Pet {
     const key = m ? m[1] : '';
     const off = !this.anim && key && ACC.states.includes(key.split('_')[0]) ? this.accInfo.offsets[key] : null;
     if (!off) { if (this.acc.style.visibility !== 'hidden') this.acc.style.visibility = 'hidden'; return; }
-    // walking is drawn from the side, so a side-view accessory is used there when there is one
-    const want = key.startsWith('walk') && this.accInfo.side ? this.accInfo.side : this.accInfo.front;
+    // frames drawn from the side (walking, a sideways glance) use the side-view accessory
+    const want = off[2] && this.accInfo.side ? this.accInfo.side : this.accInfo.front;
     if (want !== this.accSrc) { this.acc.src = want; this.accSrc = want; }
     const k = K * this.scale;
     const t = `${Math.round((flip ? -off[0] : off[0]) * k)}px ${Math.round(off[1] * k)}px`;
