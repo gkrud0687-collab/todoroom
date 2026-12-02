@@ -79,15 +79,17 @@ function makeSnow(doc, { left, top, width, height, n }) {
 // 캐릭터 주변 눈: 12월에만, 설정에서 끌 수 있음 (config.petSnow === false 이면 끔)
 export function petSnowOn(cfg) { return SEASON === 'xmas' && !(cfg && cfg.petSnow === false); }
 // small falling-snow box (used around characters and under the little cloud)
-export function snowBox(doc, { left, top, width, height, n, size = [9, 14], speed = [2.5, 5], mask = '' }) {
+export function snowBox(doc, { left, top, width, height, n, size = [3, 7], speed = [2.5, 5], mask = '' }) {
   const box = doc.createElement('div'); box.className = 'psnow';
   Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
   if (mask) { box.style.maskImage = mask; box.style.webkitMaskImage = mask; }
   for (let i = 0; i < n; i++) {
-    const f = doc.createElement('i'); f.textContent = '❄';
+    const f = doc.createElement('i'); // a soft round white dot
     const d = speed[0] + Math.random() * (speed[1] - speed[0]);
+    const r = (size[0] + Math.random() * (size[1] - size[0])).toFixed(1);
     f.style.left = `${((i + Math.random()) * width / n).toFixed(1)}px`;
-    f.style.fontSize = `${(size[0] + Math.random() * (size[1] - size[0])).toFixed(1)}px`;
+    f.style.width = `${r}px`; f.style.height = `${r}px`;
+    f.style.opacity = (0.75 + Math.random() * 0.25).toFixed(2);
     f.style.animationDuration = `${d.toFixed(2)}s`;
     f.style.animationDelay = `${(-Math.random() * d).toFixed(2)}s`;
     f.style.setProperty('--dx', `${Math.round(Math.random() * 12 - 6)}px`);

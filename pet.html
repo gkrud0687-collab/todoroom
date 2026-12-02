@@ -161,7 +161,7 @@
   .pop .none{opacity:.6}
   /* 12월: 캐릭터 주변 눈 + 가끔 나타나는 작은 눈구름 (src/season.js) */
   .psnow{position:absolute;pointer-events:none;overflow:hidden}
-  .psnow i{position:absolute;top:-12px;font-style:normal;color:#7eaee8;text-shadow:0 0 1px #fff,0 0 3px #fff;animation:psf linear infinite}
+  .psnow i{position:absolute;top:-10px;border-radius:50%;background:#fff;box-shadow:0 0 3px 1px rgba(255,255,255,.85),0 0 0 1px rgba(110,140,185,.45);animation:psf linear infinite}
   @keyframes psf{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx),var(--h2)) rotate(180deg)}100%{transform:translate(calc(var(--dx) * -.4),var(--h)) rotate(360deg)}}
   .pcloud{position:absolute;left:21px;top:-46px;width:70px;height:30px;pointer-events:none;animation:pcl 9s ease-in-out forwards}
   .pcloud b{position:absolute;background:#fff;border:2.5px solid #6b4a3a;border-radius:50%}

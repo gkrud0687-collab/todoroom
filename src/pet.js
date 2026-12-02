@@ -304,7 +304,7 @@ class Pet {
   applySnow() {
     const on = petSnowOn(config);
     if (on && !this.snow) {
-      this.snow = snowBox(document, { left: -20, top: -40, width: 152, height: 150, n: 14, mask: 'linear-gradient(#0000,#000 15%,#000 75%,#0000)' });
+      this.snow = snowBox(document, { left: -20, top: -40, width: 152, height: 150, n: 14, mask: 'radial-gradient(closest-side, #000 60%, #0000)' });
       this.node.prepend(this.snow);
     } else if (!on && this.snow) { this.snow.remove(); this.snow = null; }
   }
