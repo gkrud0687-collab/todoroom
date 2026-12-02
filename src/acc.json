@@ -116,8 +116,8 @@
    }
   },
   "squirrel": {
-   "front": "assets/acc/squirrel_scarf_front.png",
-   "side": "assets/acc/squirrel_scarf_side.png",
+   "front": "assets/acc/squirrel_pinecone_front.png",
+   "side": "assets/acc/squirrel_pinecone_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -128,16 +128,16 @@
      2
     ],
     "idle_03": [
-     45,
-     4
+     20,
+     16
     ],
     "sit_01": [
      -1,
      65
     ],
     "sit_02": [
-     34,
-     61
+     6,
+     58
     ],
     "walk_01": [
      0,
