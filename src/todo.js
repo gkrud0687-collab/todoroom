@@ -116,7 +116,8 @@ function rowFor(item, idx) {
   const input = el('input', { class: 't', maxlength: String(MAX_TEXT), placeholder: has ? '' : '할 일 적기' });
   input.value = has ? item.text : '';
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = has ? item.text : ''; input.blur(); } });
-  input.addEventListener('blur', () => commit(item, input.value));
+  // a new line that was saved is cleared at once, so a second blur (switching windows, then Enter) cannot save it twice
+  input.addEventListener('blur', () => { commit(item, input.value).then((added) => { if (!has && added) input.value = ''; }); });
   const tm = el('span', { class: 'tm' + (running ? ' run' : ''), title: '걸린 시간' });
   if (has) { tm.dataset.id = item.id; const ms = elapsedOf(item); tm.textContent = ms > 0 || running ? fmtDuration(ms) : ''; }
   const parts = [cb, input, tm];
@@ -211,8 +212,12 @@ setInterval(() => {
 function fail(e) { console.error(e); msg('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); setTimeout(() => msg(''), 4000); }
 
 let focusNext = false;
+let lastAdd = { text: '', at: 0 };
 async function addTodo(text) {
+  // the same new line twice within a few seconds is one to-do, not two
+  if (text === lastAdd.text && Date.now() - lastAdd.at < 5000) { log(`같은 할 일을 연달아 저장하려 해서 한 번만 저장: "${text}"`); return false; }
   if (items.length >= MAX_TODOS) { msg(`오늘 할 일은 ${MAX_TODOS}개까지 적을 수 있어요.`); setTimeout(() => msg(''), 3000); return false; }
+  lastAdd = { text, at: Date.now() };
   await push(ref(db, `todos/${uid}`), { text: text.slice(0, MAX_TEXT), done: false, createdAt: Date.now() });
   return true;
 }
@@ -282,6 +287,7 @@ function purgeTrash() {
 
 async function commit(item, raw) {
   const text = raw.trim().slice(0, MAX_TEXT);
+  let added = false;
   try {
     if (item) {
       if (!text) { // emptying a line no longer deletes it: only the × does
@@ -289,15 +295,16 @@ async function commit(item, raw) {
         msg('지우려면 줄 끝의 × 를 두 번 눌러 주세요.'); setTimeout(() => msg(''), 3000);
       } else if (text !== item.text) await update(ref(db, `todos/${uid}/${item.id}`), { text });
     } else if (text) {
-      if (await addTodo(text)) focusNext = true;
+      if (await addTodo(text)) { focusNext = true; added = true; }
     }
-  } catch (e) { fail(e); }
+  } catch (e) { lastAdd = { text: '', at: 0 }; fail(e); }
   render();
   if (focusNext) {
     focusNext = false;
     const empty = document.querySelector('#list li:not([data-id]) input.t');
     if (empty) empty.focus();
   }
+  return added;
 }
 
 // ---------- timer ----------
