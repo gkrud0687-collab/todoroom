@@ -9,7 +9,7 @@ const K = SIZE / 512; // frame px -> screen px
 const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 // some characters are drawn bigger inside their frames; shrink them on screen around the feet line
 const CHAR_SCALE = { black_cat: 0.85 };
-// seasonal accessory (12월 산타 모자): shown only while standing, walking or sitting; follows the head per frame
+// seasonal accessory (12월 소품): shown while standing, walking, sitting, at the laptop or dozing; follows the head per frame
 import ACC from './acc.json';
 import { petSnowOn, snowBox, SEASON } from './season.js';
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
@@ -329,8 +329,13 @@ class Pet {
     const want = off[2] && this.accInfo.side ? this.accInfo.side : this.accInfo.front;
     if (want !== this.accSrc) { this.acc.src = want; this.accSrc = want; }
     const k = K * this.scale;
-    const t = `${Math.round((flip ? -off[0] : off[0]) * k)}px ${Math.round(off[1] * k)}px`;
+    // optional 4th value shrinks the accessory around its own centre (smaller heads, e.g. the laptop frames)
+    const s = off[3] || 1, c = this.accInfo.center || [256, 256];
+    const dx = off[0] + (1 - s) * (c[0] - 256), dy = off[1] + (1 - s) * (c[1] - 256);
+    const t = `${Math.round((flip ? -dx : dx) * k)}px ${Math.round(dy * k)}px`;
     if (this.acc.style.translate !== t) this.acc.style.translate = t;
+    const sc = s === 1 ? '' : String(s);
+    if (this.acc.style.scale !== sc) this.acc.style.scale = sc;
     if (this.acc.style.visibility !== 'visible') this.acc.style.visibility = 'visible';
   }
   draw() {
