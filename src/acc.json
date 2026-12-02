@@ -9,8 +9,8 @@
  ],
  "chars": {
   "black_cat": {
-   "front": "assets/acc/black_cat_scarf_front.png",
-   "side": "assets/acc/black_cat_scarf_side.png",
+   "front": "assets/acc/black_cat_bow_front.png",
+   "side": "assets/acc/black_cat_bow_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -38,27 +38,27 @@
      1
     ],
     "walk_02": [
-     -4,
+     -3,
      -2,
      1
     ],
     "walk_03": [
-     -5,
+     -2,
      0,
      1
     ],
     "walk_04": [
-     6,
+     16,
      -18,
      1
     ],
     "walk_05": [
-     6,
+     16,
      -16,
      1
     ],
     "walk_06": [
-     -4,
+     6,
      -17,
      1
     ]
