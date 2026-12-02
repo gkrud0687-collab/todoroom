@@ -11,6 +11,7 @@ const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 const CHAR_SCALE = { black_cat: 0.85 };
 // seasonal accessory (12월 산타 모자): shown only while standing, walking or sitting; follows the head per frame
 import ACC from './acc.json';
+import { petSnowOn, snowBox } from './season.js';
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
 let frozen = false;
 const lastSpot = new Map(); // uid -> x where a friend's character last stood
@@ -89,6 +90,8 @@ class Pet {
       Object.assign(this.img.style, { inset: 'auto', left: `${(SIZE - sz) / 2}px`, top: `${FOOT * (1 - this.scale)}px`, width: `${sz}px`, height: `${sz}px` });
       Object.assign(this.acc.style, { inset: 'auto', left: `${(SIZE - sz) / 2}px`, top: `${FOOT * (1 - this.scale)}px`, width: `${sz}px`, height: `${sz}px` });
     }
+    this.snow = null;
+    queueMicrotask(() => this.applySnow());
     this.node.append(this.img, this.acc, this.held, this.stuck, this.dizzy, this.drops, this.hit, this.tag, this.bubble, this.badge);
     this.hit._pet = this;
     stage.append(this.node);
@@ -296,6 +299,26 @@ class Pet {
     const a = this.anims;
     if (state === 'fall') return a.held || a.idle;
     return a[state] && a[state].length ? a[state] : a.idle;
+  }
+  // 12월: gentle snow around the character (behind it, never catches clicks)
+  applySnow() {
+    const on = petSnowOn(config);
+    if (on && !this.snow) {
+      this.snow = snowBox(document, { left: -20, top: -40, width: 152, height: 150, n: 14, mask: 'linear-gradient(#0000,#000 15%,#000 75%,#0000)' });
+      this.node.prepend(this.snow);
+    } else if (!on && this.snow) { this.snow.remove(); this.snow = null; }
+  }
+  // 12월: a little cloud that snows on this character for a few seconds
+  snowCloud() {
+    if (this.cloud) return;
+    const c = el('div', { class: 'pcloud' });
+    for (const [x, y, w, h] of [[0, 8, 26, 20], [16, 0, 32, 28], [38, 6, 28, 22]]) { const b = el('b'); Object.assign(b.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); c.append(b); }
+    const base = el('b', { class: 'base' }); Object.assign(base.style, { left: '8px', top: '12px', width: '50px', height: '18px' }); c.append(base);
+    const s = snowBox(document, { left: 28, top: -20, width: 56, height: 70, n: 8, speed: [1.6, 2.8], mask: 'linear-gradient(#000 70%,#0000)' });
+    s.classList.add('pcloudsnow');
+    this.node.prepend(s); this.node.prepend(c);
+    this.cloud = [c, s];
+    setTimeout(() => { c.remove(); s.remove(); this.cloud = null; }, 9000);
   }
   drawAcc(src, flip) {
     const m = /_([a-z]+_\d+)\.png$/.exec(src || '');
@@ -1103,6 +1126,12 @@ async function main() {
   hide = { mine: false, all: false, ...(cfg.hide || {}) };
   frozen = !!cfg.freeze;
   requestAnimationFrame(loop);
+  // 12월: every few minutes a little snow cloud visits one character
+  const cloudLater = () => setTimeout(() => {
+    if (petSnowOn(config)) { const vis = [...pets.values()].filter((p) => !p.hidden && p.node.isConnected); if (vis.length) pick(vis).snowCloud(); }
+    cloudLater();
+  }, (3 + Math.random() * 3) * 60000);
+  cloudLater();
   if (!cfg.char || !manifest[cfg.char]) return;
 
   // my pet shows up right away, even before the network answers
@@ -1120,7 +1149,7 @@ async function main() {
     setSoundSettings(c.sound);
     const before = isHiddenForFriends();
     hide = { mine: false, all: false, ...(c.hide || {}) };
-    for (const p of pets.values()) { p.applyHidden(); p.renderBubble(); }
+    for (const p of pets.values()) { p.applyHidden(); p.renderBubble(); p.applySnow(); }
     if (drag && drag.pet.hidden) drag = null;
     setIgnore(true);
     const patch = {};
@@ -1421,6 +1450,7 @@ window.__todoroomDebug = {
   },
   syncRead(id) { removeCard(id); },
   quizCard() { quizCard({ id: 'qx', from: 'f1', name: '민지', char: 'hamster' }); },
+  snowCloud(k) { const p = pets.get(k); if (p) p.snowCloud(); return !!p; },
   quizPop() { quizPop({ id: 'qy', from: 'f1', name: '민지', char: 'hamster' }); }, // what the mailbox listener does once a mail is marked read
   megaReplyClick() { const b = document.querySelector('.mega .reply'); if (b) b.click(); return !!b; },
   celebrate(id) { const p = pets.get(id); if (p) { p.lastDoneId = 'x'; p.celebrate(); } },

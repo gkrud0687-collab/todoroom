@@ -683,6 +683,14 @@ async function snapTest(outDir) {
     for (const t of [500, 5000, 20000, 30000]) { await wait(t); r.push(await pj('window.__todoroomDebug.enterState()')); }
     await shot(petWin, 'p8_end');
     fs.writeFileSync(path.join(outDir, 'p8.txt'), r.join('\n'));
+  } else if (process.env.TODOROOM_P17) {
+    // 12월 눈: every pet has gentle snow; l3 and l4 also get the little cloud
+    const pj = (c) => petWin.webContents.executeJavaScript(c);
+    await pj(`window.__todoroomDebug.lineup('idle')`); await wait(600);
+    await pj(`window.__todoroomDebug.snowCloud('l3'); window.__todoroomDebug.snowCloud('l4')`);
+    for (let i = 0; i < 16; i++) { await wait(220); await shot(petWin, 'p17_' + String(i).padStart(2, '0')); }
+    await shot(todoWin, 'p17_todo');
+    await todoWin.webContents.executeJavaScript(`window.__todoroomDebug.openSettings(); const r = document.querySelector('#petSnowRow'); r.scrollIntoView({block:'center'}); r.style.outline = '2px solid #e33'; 1`).catch(() => {}); await wait(500); await shot(todoWin, 'p17_settings');
   } else if (process.env.TODOROOM_P9) {
     const pj = (c) => petWin.webContents.executeJavaScript(c);
     for (const st of ['idle', 'walk', 'sit', 'work', 'happy', 'hit']) {
@@ -849,7 +857,7 @@ async function snapTest(outDir) {
 ipcMain.handle('config:get', () => config);
 ipcMain.handle('config:set', (_e, partial) => {
   if (partial && typeof partial === 'object') {
-    for (const k of ['uid', 'char', 'name', 'color', 'pinned', 'sound', 'hide', 'mood', 'font', 'fontSize', 'shortcuts', 'lastReport', 'pomo', 'pomoState', 'seenGiftMonth', 'autoStart', 'monitor', 'dnd', 'gpu', 'freeze']) if (k in partial) config[k] = partial[k];
+    for (const k of ['uid', 'char', 'name', 'color', 'pinned', 'sound', 'hide', 'mood', 'font', 'fontSize', 'shortcuts', 'lastReport', 'pomo', 'pomoState', 'seenGiftMonth', 'autoStart', 'monitor', 'dnd', 'gpu', 'freeze', 'petSnow']) if (k in partial) config[k] = partial[k];
     saveConfig(); broadcastConfig();
     if ('hide' in partial || 'dnd' in partial || 'freeze' in partial) refreshTrayMenu();
     if ('freeze' in partial) logLine('app', `그대로 멈춰라 ${partial.freeze ? '켬' : '끔'} (할 일 창)`);

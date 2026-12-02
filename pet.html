@@ -159,6 +159,15 @@
   .pop li:last-child{border-bottom:0}
   .pop li.done span{text-decoration:line-through;text-decoration-color:#e03131;text-decoration-thickness:2px;opacity:.6}
   .pop .none{opacity:.6}
+  /* 12월: 캐릭터 주변 눈 + 가끔 나타나는 작은 눈구름 (src/season.js) */
+  .psnow{position:absolute;pointer-events:none;overflow:hidden}
+  .psnow i{position:absolute;top:-12px;font-style:normal;color:#7eaee8;text-shadow:0 0 1px #fff,0 0 3px #fff;animation:psf linear infinite}
+  @keyframes psf{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx),var(--h2)) rotate(180deg)}100%{transform:translate(calc(var(--dx) * -.4),var(--h)) rotate(360deg)}}
+  .pcloud{position:absolute;left:21px;top:-46px;width:70px;height:30px;pointer-events:none;animation:pcl 9s ease-in-out forwards}
+  .pcloud b{position:absolute;background:#fff;border:2.5px solid #6b4a3a;border-radius:50%}
+  .pcloud b.base{border:none;border-radius:8px}
+  @keyframes pcl{0%{opacity:0;transform:translateY(6px)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+  .pcloudsnow{animation:pcl 9s ease-in-out forwards}
 </style>
 </head>
 <body>

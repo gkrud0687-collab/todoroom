@@ -4,7 +4,7 @@ import { db, auth, loginEmail, ensureUser, manifest, MEMO_COLORS, MAX_TODOS, MAX
 import { play, setSoundSettings, getSoundSettings } from './sound.js';
 import { sendEvent, sendMail, MOOD_MAX, MEGA_MAX, MEGA_COOLDOWN, THROW_COOLDOWN, REWARD, giftById, monthKey, pomoSettings, MAIL_KEEP, NOTE_MAX, NOTE_COOLDOWN, TRASH_KEEP_MS, dndActive, dndUntilText, PRANKS, NICK_MAX, sendPrank } from './events.js';
 import { fmtDuration, elapsedOf, RETENTION_MS, dayKey } from './time.js';
-import { applyTodoSeason } from './season.js';
+import { applyTodoSeason, SEASON } from './season.js';
 
 const $ = (s) => document.querySelector(s);
 const msg = (t) => { $('#msg').textContent = t || ''; };
@@ -345,6 +345,8 @@ document.addEventListener('click', (e) => {
 function syncPanel() {
   const h = { mine: false, all: false, ...(config.hide || {}) };
   $('#hMine').checked = !!h.mine; $('#hAll').checked = !!h.all;
+  $('#petSnowRow').style.display = SEASON === 'xmas' ? '' : 'none';
+  $('#petSnow').checked = config.petSnow !== false;
   const s = getSoundSettings();
   $('#sOn').checked = s.on; $('#sFriend').checked = s.friend;
   const P = pomoSettings(config);
@@ -376,6 +378,7 @@ function buildPanel() {
   const saveHide = async () => { config = await window.api.setConfig({ hide: { mine: $('#hMine').checked, all: $('#hAll').checked } }); };
   $('#hMine').addEventListener('change', saveHide);
   $('#hAll').addEventListener('change', saveHide);
+  $('#petSnow').addEventListener('change', async () => { config = await window.api.setConfig({ petSnow: $('#petSnow').checked }); });
   $('#quit').addEventListener('click', () => window.api.quit());
   $('#autoStart').addEventListener('change', async () => { config = await window.api.setConfig({ autoStart: $('#autoStart').checked }); });
   $('#gpuOn').addEventListener('change', async () => { config = await window.api.setConfig({ gpu: $('#gpuOn').checked }); msg('프로그램을 다시 켜면 적용돼요'); setTimeout(() => msg(''), 3000); });
