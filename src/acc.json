@@ -65,8 +65,8 @@
    }
   },
   "hamster": {
-   "front": "assets/acc/hamster_scarf_front.png",
-   "side": "assets/acc/hamster_scarf_side.png",
+   "front": "assets/acc/hamster_holly_front.png",
+   "side": "assets/acc/hamster_holly_side.png",
    "offsets": {
     "idle_01": [
      0,
@@ -77,40 +77,40 @@
      12
     ],
     "idle_03": [
-     45,
-     4
+     -27,
+     8
     ],
     "sit_01": [
      6,
-     60
+     40
     ],
     "sit_02": [
-     26,
-     53
+     10,
+     42
     ],
     "walk_01": [
-     12,
-     -14,
+     0,
+     0,
      1
     ],
     "walk_02": [
-     12,
-     -19,
-     1
-    ],
-    "walk_03": [
-     22,
+     0,
      -5,
      1
     ],
+    "walk_03": [
+     10,
+     9,
+     1
+    ],
     "walk_04": [
-     21,
-     -7,
+     9,
+     7,
      1
     ],
     "walk_05": [
-     8,
-     -3,
+     -4,
+     11,
      1
     ]
    }
