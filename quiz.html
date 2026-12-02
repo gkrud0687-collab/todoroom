@@ -17,7 +17,8 @@
   canvas,.paper img{position:absolute;inset:0;width:248px;height:248px;touch-action:none}
   canvas{cursor:crosshair}
   .tools{display:flex;align-items:center;gap:4px;height:26px}
-  .dot{width:18px;height:18px;flex:none;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(80,60,140,.3);cursor:pointer;padding:0}
+  .pal{display:grid;grid-template-columns:repeat(6,12px);grid-template-rows:12px 12px;gap:2px 3px;flex:none;margin-right:2px}
+  .dot{width:12px;height:12px;flex:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(80,60,140,.3);cursor:pointer;padding:0;box-sizing:border-box}
   .dot.on{box-shadow:0 0 0 2px #4b3c8c}
   .tb{font:inherit;font-size:11px;font-weight:700;white-space:nowrap;border:0;border-radius:8px;padding:4px 5px;background:#efe9ff;color:#4b3c8c;cursor:pointer}
   .tb.on{background:#8f7be0;color:#fff}

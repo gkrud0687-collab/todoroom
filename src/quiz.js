@@ -33,7 +33,10 @@ const isOpen = (q) => !!(q && q.status === 'open' && now() < Number(q.endsAt));
 // ---------- drawing ----------
 const cv = $('#cv'); const ctx = cv.getContext('2d');
 const S = cv.width / 248; // canvas is drawn at 2x for sharp lines
-const COLORS = ['#3b2f4a', '#e5484d', '#f59e0b', '#22a06b', '#3b82f6', '#8b5a2b'];
+// 12 colours in two rows of 6 (the old 6 are all still here)
+const COLORS = ['#3b2f4a', '#9ca3af', '#8b5a2b', '#e5484d', '#f472b6', '#f59e0b',
+  '#fdba74', '#facc15', '#22a06b', '#38bdf8', '#3b82f6', '#8b5cf6'];
+const COLOR_NAMES = ['검정', '회색', '갈색', '빨강', '분홍', '주황', '살구', '노랑', '초록', '하늘', '파랑', '보라'];
 let pen = { color: COLORS[0], size: 4, eraser: false };
 let strokes = [], cur1 = null;
 
@@ -73,11 +76,13 @@ cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel'
 function tools() {
   const t = $('#tools'); t.textContent = '';
   if (mode !== 'draw') return;
-  for (const c of COLORS) {
-    const b = el('button', { class: 'dot' + (!pen.eraser && pen.color === c ? ' on' : ''), title: '색', style: `background:${c}` });
+  const pal = el('div', { class: 'pal' });
+  COLORS.forEach((c, i) => {
+    const b = el('button', { class: 'dot' + (!pen.eraser && pen.color === c ? ' on' : ''), title: COLOR_NAMES[i], style: `background:${c}` });
     b.addEventListener('click', () => { pen.color = c; pen.eraser = false; tools(); });
-    t.append(b);
-  }
+    pal.append(b);
+  });
+  t.append(pal);
   const tb = (label, on, fn, title) => { const b = el('button', { class: 'tb' + (on ? ' on' : ''), text: label, title }); b.addEventListener('click', fn); t.append(b); };
   tb(pen.size > 4 ? '굵게' : '얇게', false, () => { pen.size = pen.size > 4 ? 4 : 9; pen.eraser = false; tools(); }, '선 굵기 바꾸기');
   tb('지우개', pen.eraser, () => { pen.eraser = !pen.eraser; tools(); });

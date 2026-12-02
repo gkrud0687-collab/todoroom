@@ -158,6 +158,18 @@ function startPetWatch() {
 // pinned windows sometimes end up behind other programs (Windows drops 'always on top', or another program
 // pushes itself in front). Bring them forward gently: moveTop() only changes the order (no pin/unpin), and the
 // pin flag itself is put back at most once a minute so we never fight another program in a flicker loop.
+// Why the level matters (Windows): Electron's default level 'floating' (what `alwaysOnTop: true` and a bare
+// setAlwaysOnTop(true) use) also slides the window right under the taskbar, and does it again every time the
+// window is clicked or focused (Electron MoveBehindTaskBarIfNeeded). Whenever the taskbar is not "topmost" itself
+// (e.g. a browser or video in full screen), going under it makes our window an ordinary window again — Windows rule:
+// a topmost window placed after a non-topmost window loses topmost — so the browser covers it. Re-pinning with
+// 'floating' repeats the same thing. Any other level is plain topmost without the taskbar move; the character
+// window has always used 'screen-saver' and never fell behind.
+const TOP_LEVEL = 'pop-up-menu';
+function pinTop(win, on = true) {
+  if (!win || win.isDestroyed()) return;
+  if (on) win.setAlwaysOnTop(true, TOP_LEVEL); else win.setAlwaysOnTop(false);
+}
 const repinAt = {};
 function keepFront(win, name, pinned, move = false) {
   if (!win || win.isDestroyed() || !pinned || !win.isVisible() || win.isMinimized()) return;
@@ -166,7 +178,7 @@ function keepFront(win, name, pinned, move = false) {
       const now = Date.now();
       if (now - (repinAt[name] || 0) < 60000) return;
       repinAt[name] = now;
-      win.setAlwaysOnTop(true);
+      pinTop(win);
       logLine('front', `${name} 창 맨 위 고정이 풀려 있어서 다시 걸기`);
     }
     if (move && !BrowserWindow.getFocusedWindow()) win.moveTop(); // only when another program (not one of ours) has the focus
@@ -209,7 +221,7 @@ function guardTodo(why) {
   }
   // re-pin only on calm moments (not every few seconds): fighting another always-on-top program makes windows flicker
   if (why !== '주기 확인' && config.pinned !== false && todoWin.isVisible() && !todoWin.isMinimized() && !todoWin.isAlwaysOnTop()) {
-    todoWin.setAlwaysOnTop(true);
+    pinTop(todoWin);
     logLine('todo-win', `할 일 창 맨 위 고정 다시 걸기(${why})`);
   }
 }
@@ -225,10 +237,11 @@ function createTodo() {
     ? config.todoPos : defaultTodoPos();
   todoWin = new BrowserWindow({
     x: pos.x, y: pos.y, width: W, height: H, frame: false, transparent: true,
-    resizable: false, maximizable: false, alwaysOnTop: config.pinned !== false,
+    resizable: false, maximizable: false, alwaysOnTop: false, // pinned right below with the safe level
     title: '꼬물이 마을', icon: path.join(__dirname, 'assets/ui/app_icon.png'),
     show: false, webPreferences: webPrefs,
   });
+  pinTop(todoWin, config.pinned !== false);
   todoWin.loadFile('todo.html');
   todoWin.once('ready-to-show', () => { todoWin.show(); guardTodo('처음'); });
   todoWin.on('moved', () => {
@@ -332,9 +345,10 @@ function createReport(auto) {
   if (reportWin) { reportWin.show(); reportWin.focus(); return; }
   reportWin = new BrowserWindow({
     width: 500, height: 400, frame: false, transparent: true, resizable: false, maximizable: false,
-    alwaysOnTop: true, title: '15일 보고서', icon: path.join(__dirname, 'assets/ui/app_icon.png'),
+    alwaysOnTop: false, title: '15일 보고서', icon: path.join(__dirname, 'assets/ui/app_icon.png'),
     show: false, webPreferences: webPrefs,
   });
+  pinTop(reportWin);
   reportWin.loadFile('report.html', { query: { auto: auto ? '1' : '0' } });
   reportWin.once('ready-to-show', () => reportWin.show());
   reportWin.on('closed', () => { reportWin = null; });
@@ -345,13 +359,15 @@ function createQuiz(reason = '') {
   logLine('quiz', `창 열기 요청${reason ? ` (${reason})` : ''}${quizWin ? ' — 이미 열려 있음' : ''}`);
   if (quizWin) { // already open: never close/reopen it (that looked like flickering); just bring it forward
     if (reason) quizWin.webContents.send('quiz:reason', reason);
-    quizWin.show(); quizWin.focus(); return;
+    if (!quizWin.isAlwaysOnTop()) pinTop(quizWin);
+    quizWin.show(); quizWin.moveTop(); quizWin.focus(); return;
   }
   quizWin = new BrowserWindow({
     width: 500, height: 400, frame: false, transparent: true, resizable: false, maximizable: false,
-    alwaysOnTop: true, title: '그림 맞추기', icon: path.join(__dirname, 'assets/ui/app_icon.png'),
+    alwaysOnTop: false, title: '그림 맞추기', icon: path.join(__dirname, 'assets/ui/app_icon.png'),
     show: false, webPreferences: webPrefs,
   });
+  pinTop(quizWin);
   quizWin.loadFile('quiz.html', { query: { snap: process.env.TODOROOM_SNAP ? '1' : '0', reason } });
   quizWin.once('ready-to-show', () => quizWin.show());
   quizWin.on('closed', () => { quizWin = null; logLine('quiz', '창 닫힘'); });
@@ -894,7 +910,7 @@ ipcMain.on('todo:minimize', () => { if (todoWin) todoWin.minimize(); });
 ipcMain.handle('todo:togglePin', () => {
   config.pinned = !(config.pinned !== false);
   saveConfig();
-  if (todoWin) todoWin.setAlwaysOnTop(config.pinned);
+  if (todoWin) pinTop(todoWin, config.pinned);
   return config.pinned;
 });
 ipcMain.on('setup:done', () => {

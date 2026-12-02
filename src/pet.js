@@ -691,7 +691,7 @@ function nextMega() {
       // which used to close the reply paper right away (nothing seemed to happen)
       if (ev.mailId) bubbles.delete(ev.mailId);
       markRead(ev.mailId);
-      openReply({ from: ev.from, name: ev.name, char: ev.char }, box);
+      openReply({ from: ev.from, name: ev.name, char: ev.char, type: ev.type }, box);
     });
     who.append(rb);
   }
@@ -720,7 +720,7 @@ function openReply(m, existing) {
   try { window.api.log('note', `답장 쓰기 열림: ${m.name || to}`); } catch {}
   const name = (m.name || (online[to] && online[to].name) || '친구');
   // a megaphone is answered on megaphone paper (as a megaphone sent only to that friend), a note on note paper
-  const mega = existing ? !existing.classList.contains('note') : m.type === 'megaphone';
+  const mega = m.type ? m.type === 'megaphone' : !!existing && !existing.classList.contains('note');
   const MAX = mega ? MEGA_MAX : NOTE_MAX;
   let box = existing;
   if (!box) { // from a small card: open a fresh paper in the middle
@@ -797,7 +797,7 @@ function addCard(m) {
     el('div', { class: 'mc' }, el('b', { text: `${isNote ? '✉ 쪽지 · ' : m.reply ? '📢 답장 · ' : '📢 '}${m.name || '친구'}` }), el('span', { text: String(m.text || '').slice(0, isNote ? NOTE_MAX : 40) })));
   if (m.from && m.from !== myUid) {
     const rb = el('button', { class: 'reply', text: '답장' });
-    rb.addEventListener('click', (e) => { e.stopPropagation(); markRead(m.mailId); removeCard(m.mailId); openReply({ from: m.from, name: m.name, char: m.char }); });
+    rb.addEventListener('click', (e) => { e.stopPropagation(); markRead(m.mailId); removeCard(m.mailId); openReply({ from: m.from, name: m.name, char: m.char, type: m.type }); }); // type: a megaphone card answers everyone, a note card only the sender
     c.append(rb);
   }
   c.addEventListener('click', () => { markRead(m.mailId); removeCard(m.mailId); });
