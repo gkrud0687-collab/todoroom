@@ -31,3 +31,18 @@ export function applyTodoSeason(doc = document) {
   deco.className = 'sdeco'; deco.src = 'assets/ui/xmas_todo_deco.png'; deco.alt = ''; deco.draggable = false;
   doc.body.append(deco);
 }
+
+// 가로 창(그림 맞추기·15일 보고서): 빨간 테두리 + 트리 장식 (눈은 그림을 방해하지 않게 넣지 않음)
+export function applyWideSeason(doc = document) {
+  if (SEASON !== 'xmas') return;
+  doc.body.classList.add('xmas');
+  const frame = doc.querySelector('.frame');
+  if (frame) frame.style.filter = 'hue-rotate(95deg) saturate(1.25)';
+  const title = doc.querySelector('.title');
+  if (title) { title.style.color = '#b3261e'; title.style.top = '27px'; }
+  const deco = doc.createElement('img');
+  deco.src = 'assets/ui/xmas_wide_deco.png'; deco.alt = ''; deco.draggable = false;
+  Object.assign(deco.style, { position: 'absolute', left: '0', top: `${WIDE_DECO_TOP}px`, width: '500px', height: '400px', pointerEvents: 'none', zIndex: '40' });
+  doc.body.append(deco);
+}
+export const WIDE_DECO_TOP = -5;

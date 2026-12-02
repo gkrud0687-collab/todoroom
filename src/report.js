@@ -1,5 +1,7 @@
 import { ref, get, update } from 'firebase/database';
 import { db, ensureUser, manifest, el } from './fb.js';
+import { applyWideSeason } from './season.js';
+applyWideSeason();
 import { elapsedOf, fmtHours, dayKey, DAY_MS, RETENTION_MS, RETENTION_DAYS } from './time.js';
 
 const $ = (s) => document.querySelector(s);

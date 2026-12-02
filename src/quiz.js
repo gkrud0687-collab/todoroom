@@ -2,6 +2,8 @@
 // Firebase: quiz/current (the one running quiz), quiz/guesses/{quizId}, quiz/hints/{quizId}/{uid} (how many hints that person opened)
 import { ref, onValue, push, set, remove, runTransaction, get } from 'firebase/database';
 import { db, ensureUser, manifest, el } from './fb.js';
+import { applyWideSeason } from './season.js';
+applyWideSeason();
 
 export const QUIZ_MS = 5 * 60 * 1000;   // time limit
 export const ANSWER_MAX = 12;
