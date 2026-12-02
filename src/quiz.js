@@ -1,6 +1,6 @@
 // 그림 맞추기: one friend draws a word and posts it; the others guess. First correct guess wins.
 // Firebase: quiz/current (the one running quiz), quiz/guesses/{quizId}, quiz/hints/{quizId}/{uid} (how many hints that person opened)
-import { ref, onValue, push, set, remove, runTransaction } from 'firebase/database';
+import { ref, onValue, push, set, remove, runTransaction, get } from 'firebase/database';
 import { db, ensureUser, manifest, el } from './fb.js';
 
 export const QUIZ_MS = 5 * 60 * 1000;   // time limit
@@ -12,7 +12,9 @@ const GUESS_GAP = 1000;
 const $ = (s) => document.querySelector(s);
 const snapMode = new URLSearchParams(location.search).get('snap') === '1';
 // opened by itself because my quiz ended: show who wrote what, and stay open until closed
-let keepOpen = new URLSearchParams(location.search).get('reason') === 'mine';
+const reason0 = new URLSearchParams(location.search).get('reason') || '';
+let keepOpen = reason0 === 'mine';
+let viewing = null; // a quiz kept in the mailbox, opened to look at again
 const norm = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
 let uid = null, me = { name: '나', char: 'hamster' };
 let cur = null, guesses = [], myHints = 0, offset = 0;
@@ -91,6 +93,7 @@ const face = (char) => (manifest[char] ? el('img', { src: manifest[char].face, a
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 function render() {
+  if (viewing) return;
   const open = isOpen(cur);
   // a finished quiz shows its result once (closing by itself); an old one (over a minute ago) or one already seen → new drawing
   const next = !cur ? 'draw' : open ? (cur.from === uid ? 'watch' : 'solve') : (seenResult === cur.id || now() - endedAt(cur) > 60000 ? 'draw' : 'result');
@@ -152,7 +155,7 @@ function header(text) {
 function logBox() { logEl = el('div', { class: 'log' }); return logEl; }
 let logSig = '';
 function fillLog() {
-  if (!logEl) return;
+  if (!logEl || viewing) return;
   const sig = `${guesses.length}:${guesses.map((g) => g.ts).join(',')}`;
   if (logEl.childElementCount && sig === logSig && logEl.dataset.sig === sig) return;
   logSig = sig; logEl.dataset.sig = sig;
@@ -162,7 +165,7 @@ function fillLog() {
   logEl.scrollTop = logEl.scrollHeight;
 }
 function fillHints() {
-  if (!hintEl) return;
+  if (!hintEl || viewing) return;
   hintEl.textContent = '';
   const list = [cur.hint1, cur.hint2];
   for (let i = 0; i < Math.min(myHints, HINTS_PER_PERSON); i += 1) hintEl.append(el('div', { class: 'h', text: `힌트 ${i + 1}: ${list[i] || '(출제자가 힌트를 안 적었어요)'}` }));
@@ -260,14 +263,44 @@ function resultScreen() {
   fillLog();
 }
 
+// a finished quiz from the mailbox: picture, answer and everyone's answers (read only)
+async function openView(key) {
+  try {
+    const m = (await get(ref(db, `mail/${uid}/${key}`))).val();
+    if (!m || m.type !== 'quiz') { viewing = null; mode = ''; render(); return; }
+    viewing = key; showQuizView(m);
+  } catch (e) { window.api.log && window.api.log('quiz', `보관함 그림 열기 실패: ${e.message}`); }
+}
+function showQuizView(m) {
+  if (closeTimer) { clearInterval(closeTimer); closeTimer = null; }
+  mode = 'view'; timerEl = null; hintEl = null; hintBtn = null;
+  showPic(m.img); tools();
+  const head = m.ended === 'win' ? `🎉 ${m.winner || '친구'} 정답!` : m.ended === 'stop' ? '문제가 중간에 끝났어요' : '⏰ 아무도 못 맞혔어요';
+  logEl = el('div', { class: 'log' });
+  const gs = Array.isArray(m.guesses) ? m.guesses : Object.values(m.guesses || {});
+  if (!gs.length) logEl.append(el('div', { class: 'empty', text: '적은 답이 없어요' }));
+  for (const g of gs) logEl.append(el('div', { class: g.ok ? 'good' : '', text: g.ok ? `🎉 ${g.name}: ${g.text}` : `${g.name}: ${g.text} ✗` }));
+  const live = el('button', { class: 'ok', text: '그림 맞추기로' });
+  live.style.flex = '1';
+  live.addEventListener('click', () => { viewing = null; mode = ''; render(); });
+  const close = el('button', { class: 'sub', text: '닫기' });
+  close.addEventListener('click', () => window.close());
+  side(
+    el('div', { class: 'who' }, face(m.qchar), el('span', { text: `${m.qfrom === uid ? '내' : (m.qname || '친구') + '의'} 그림 문제` })),
+    el('div', { class: 'result' }, el('div', { text: head }), el('div', {}, '정답은 ', el('b', { text: m.answer || '' }))),
+    el('label', { text: '적은 답들' }), logEl, el('div', { class: 'row' }, live, close),
+  );
+}
+
 // ---------- start ----------
 async function main() {
   $('#x').addEventListener('click', () => window.close());
-  if (window.api.onQuizReason) window.api.onQuizReason((r) => { if (r === 'mine') { keepOpen = true; if (closeTimer) { clearInterval(closeTimer); closeTimer = null; } mode = ''; render(); } });
+  if (window.api.onQuizReason) window.api.onQuizReason((r) => { if (String(r).startsWith('view:')) { openView(String(r).slice(5)); return; } if (r === 'mine') { keepOpen = true; if (closeTimer) { clearInterval(closeTimer); closeTimer = null; } mode = ''; render(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
   const cfg = await window.api.getConfig();
   me = { name: cfg.name || '나', char: cfg.char || 'hamster' };
   const user = await ensureUser(); uid = user.uid;
+  if (reason0.startsWith('view:')) await openView(reason0.slice(5));
   onValue(ref(db, '.info/serverTimeOffset'), (s) => { offset = Number(s.val()) || 0; if (cur && !isOpen(cur) !== (mode === 'result' || mode === 'draw')) { mode = ''; render(); } }); // fix the screen only if the PC clock had put us on the wrong one
   let watched = '';
   onValue(ref(db, 'quiz/current'), (snap) => {
@@ -289,6 +322,7 @@ async function main() {
 window.__todoroomDebug = {
   show(q, gs, hints, myUid) { uid = myUid || 'me'; cur = q; guesses = gs || []; myHints = hints || 0; mode = ''; render(); },
   draw(myUid) { uid = myUid || 'me'; cur = null; mode = ''; render(); },
+  view(m, myUid) { uid = myUid || 'me'; viewing = 'x'; showQuizView(m); },
   strokes(list) { strokes = list; paint(); },
 };
 

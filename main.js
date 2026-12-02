@@ -146,11 +146,34 @@ function startPetWatch() {
     if (slept) { petAliveAt = now; return; }
     fitPet('주기 확인');
     guardTodo('주기 확인');
+    keepFront(todoWin, 'todo', config.pinned !== false);
+    keepFront(quizWin, 'quiz', true);
     if (petWin && !petWin.isDestroyed() && !petWin.webContents.isLoading() && now - petAliveAt > 45000) {
       logLine('pet', `캐릭터 창 신호 없음 ${Math.round((now - petAliveAt) / 1000)}초`);
       recreatePet('신호 없음');
     }
   }, 5000);
+}
+
+// pinned windows sometimes end up behind other programs (Windows drops 'always on top', or another program
+// pushes itself in front). Bring them forward gently: moveTop() only changes the order (no pin/unpin), and the
+// pin flag itself is put back at most once a minute so we never fight another program in a flicker loop.
+const repinAt = {};
+function keepFront(win, name, pinned, move = false) {
+  if (!win || win.isDestroyed() || !pinned || !win.isVisible() || win.isMinimized()) return;
+  try {
+    if (!win.isAlwaysOnTop()) {
+      const now = Date.now();
+      if (now - (repinAt[name] || 0) < 60000) return;
+      repinAt[name] = now;
+      win.setAlwaysOnTop(true);
+      logLine('front', `${name} 창 맨 위 고정이 풀려 있어서 다시 걸기`);
+    }
+    if (move && !BrowserWindow.getFocusedWindow()) win.moveTop(); // only when another program (not one of ours) has the focus
+  } catch (e) { logLine('front', `${name} 앞으로 가져오기 실패: ${e.message}`); }
+}
+function frontOnBlur(win, name, isPinned) { // another program was just clicked: put ours back in front shortly after
+  win.on('blur', () => setTimeout(() => keepFront(win, name, isPinned(), true), 400));
 }
 
 // ---------- start with Windows ----------
@@ -215,6 +238,7 @@ function createTodo() {
   todoWin.on('close', (e) => { if (!quitting) { e.preventDefault(); todoWin.minimize(); } });
   todoWin.on('restore', () => { if (todoWin) { todoWin.webContents.send('todo:shown'); guardTodo('다시 열기'); } });
   todoWin.on('show', () => guardTodo('보이기'));
+  frontOnBlur(todoWin, 'todo', () => config.pinned !== false);
   todoWin.on('always-on-top-changed', (_e, on) => { if (!on && config.pinned !== false) logLine('todo-win', '윈도우가 할 일 창의 맨 위 고정을 풀었음'); });
   todoWin.on('closed', () => { todoWin = null; });
 }
@@ -331,6 +355,7 @@ function createQuiz(reason = '') {
   quizWin.loadFile('quiz.html', { query: { snap: process.env.TODOROOM_SNAP ? '1' : '0', reason } });
   quizWin.once('ready-to-show', () => quizWin.show());
   quizWin.on('closed', () => { quizWin = null; logLine('quiz', '창 닫힘'); });
+  frontOnBlur(quizWin, 'quiz', () => true);
   quizWin.webContents.on('render-process-gone', (_e, d) => logLine('quiz', `창 화면 멈춤/꺼짐: ${d && d.reason}`));
   quizWin.on('unresponsive', () => logLine('quiz', '창 응답 없음'));
   quizWin.on('hide', () => logLine('quiz', '창 숨겨짐'));
@@ -548,6 +573,27 @@ async function snapTest(outDir) {
     todoWin.setAlwaysOnTop(false); await wait(1500); r.push('ontop ' + todoWin.isAlwaysOnTop());
     r.push('--- log ---\n' + fs.readFileSync(LOG_PATH(), 'utf8').split('\n').slice(-6).join('\n'));
     fs.writeFileSync(path.join(outDir, 'wd2.txt'), r.join('\n'));
+  } else if (process.env.TODOROOM_P15) {
+    const lg = (x) => fs.appendFileSync(path.join(outDir, 'p15.txt'), x + '\n');
+    createQuiz(); await wait(2000);
+    const qj = (c) => quizWin.webContents.executeJavaScript(c);
+    await qj(`window.__todoroomDebug.draw('me')`); await wait(400);
+    const btns = await qj(`[...document.querySelectorAll('#tools button')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })`);
+    lg('buttons ' + JSON.stringify(btns));
+    const click = async (x, y) => { for (const type of ['mouseDown', 'mouseUp']) quizWin.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 }); await wait(300); };
+    // draw a line with real mouse events, then press each tool
+    quizWin.webContents.sendInputEvent({ type: 'mouseDown', x: 80, y: 180, button: 'left', clickCount: 1 });
+    for (let i = 0; i < 20; i++) quizWin.webContents.sendInputEvent({ type: 'mouseMove', x: 80 + i * 6, y: 180 + i * 2, button: 'left' });
+    quizWin.webContents.sendInputEvent({ type: 'mouseUp', x: 200, y: 220, button: 'left', clickCount: 1 });
+    await wait(300); lg('after draw: win ' + !!quizWin);
+    for (const [name, x, y] of btns) { if (!quizWin) break; await click(x, y); lg(`click ${name}: win ${!!quizWin}`); }
+    if (quizWin) await shot(quizWin, 'p15');
+    const now = Date.now(); const img = await qj(`document.querySelector('#cv').toDataURL('image/jpeg', 0.8)`);
+    await qj(`window.__todoroomDebug.view(${JSON.stringify({ type: 'quiz', img, answer: '바나나', qname: '민지', qchar: 'hamster', qfrom: 'f1', ended: 'win', winner: '수아', guesses: [{ name: '지우', text: '부메랑', ok: false }, { name: '수아', text: '바나나', ok: true }] })}, 'me')`);
+    await wait(400); await shot(quizWin, 'p15_view');
+    const tj = (c) => todoWin.webContents.executeJavaScript(c);
+    await tj(`window.__todoroomDebug.p6(${JSON.stringify({ users: { me: { name: '하경', char: 'black_cat' }, f1: { name: '민지', char: 'hamster' } }, online: {}, trash: {}, items: [], mail: { quiz_q1: { type: 'quiz', from: 'f2', name: '수아', char: 'squirrel', ts: now - 3600000, read: false, img, answer: '바나나', qname: '민지', qchar: 'hamster', qfrom: 'f1', ended: 'win', winner: '수아' }, m2: { type: 'megaphone', reply: true, toName: '민지', from: 'f2', name: '수아', char: 'squirrel', text: '나도!', ts: now - 7200000, read: true } } })}); document.querySelector('#mailPanel').classList.add('show');`);
+    await wait(500); await shot(todoWin, 'p15_mail');
   } else if (process.env.TODOROOM_P14) {
     const now = Date.now();
     const users = { me: { name: '육몽', char: 'hamster' }, f1: { name: '민지', char: 'black_cat' } };
@@ -834,7 +880,7 @@ ipcMain.on('setup:cancel', () => {
 });
 ipcMain.on('pomo:cmd', (_e, cmd) => sendPet('pomo:cmd', cmd));
 ipcMain.on('report:open', (_e, auto) => createReport(!!auto));
-ipcMain.on('quiz:open', (_e, reason) => createQuiz(typeof reason === 'string' ? reason.slice(0, 20) : ''));
+ipcMain.on('quiz:open', (_e, reason) => createQuiz(typeof reason === 'string' ? reason.slice(0, 60) : ''));
 ipcMain.on('report:close', () => { if (reportWin) reportWin.close(); });
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
 ipcMain.on('pet:menu', () => {

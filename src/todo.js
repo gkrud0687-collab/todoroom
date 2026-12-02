@@ -303,9 +303,7 @@ async function commit(item, raw) {
 function startTimer(item) {
   const now = Date.now();
   const patch = {};
-  for (const t of items) {
-    if (t.id !== item.id && t.runningSince) { patch[`${t.id}/elapsed`] = elapsedOf(t, now); patch[`${t.id}/runningSince`] = null; }
-  }
+  // several timers may run at the same time (two things at once); the others keep running
   patch[`${item.id}/runningSince`] = now;
   update(ref(db, `todos/${uid}`), patch).catch(fail);
 }
@@ -603,7 +601,12 @@ function when(ts) {
 }
 function mailText(m) {
   const who = m.from === uid ? '나' : `${m.name || '친구'} 님`;
-  if (m.type === 'megaphone' && m.reply) return m.from === uid ? `📢 ${m.toName || '친구'} 님에게 확성기 답장: ${m.text || ''}` : `📢 ${who}의 확성기 답장: ${m.text || ''}`;
+  if (m.type === 'quiz') {
+    const who = m.qfrom === uid ? '내' : `${m.qname || '친구'} 님의`;
+    const end = m.ended === 'win' ? `${m.winner || '친구'} 정답!` : m.ended === 'stop' ? '중간에 끝남' : '아무도 못 맞힘';
+    return `🖍 ${who} 그림 문제 · 정답 "${m.answer || ''}" · ${end}`;
+  }
+  if (m.type === 'megaphone' && m.reply) return `📢 ${who}의 확성기 답장${m.toName ? ` (→ ${m.toName})` : ''}: ${m.text || ''}`;
   if (m.type === 'megaphone') return `📢 ${who}: ${m.text || ''}`;
   if (m.type === 'note') return `✉ ${who}의 쪽지: ${m.text || ''}`;
   if (m.type === 'note_sent') return `✉ ${m.toName || '친구'} 님에게 보낸 쪽지: ${m.text || ''}`;
@@ -621,7 +624,7 @@ function mailText(m) {
   if (m.type === 'cheer') return `🎉 ${who}의 축하: ${m.phrase || '축하해요!'}${m.todoText ? ` ('${m.todoText}')` : ''}`;
   return `${who}`;
 }
-const isUnreadable = (m) => m && (m.type === 'megaphone' || m.type === 'note');
+const isUnreadable = (m) => m && (m.type === 'megaphone' || m.type === 'note' || m.type === 'quiz');
 function unreadCount() { return Object.values(mail).filter((m) => isUnreadable(m) && !m.read && m.from !== uid).length; }
 function renderMail() {
   const n = unreadCount(); const b = $('#mailBadge');
@@ -636,6 +639,13 @@ function renderMail() {
     if (m.type === 'note' && m.from !== uid) {
       rp = el('button', { class: 'rp', text: '답장' });
       rp.addEventListener('click', (e) => { e.stopPropagation(); openNote(m.from); });
+    }
+    if (m.type === 'quiz') { // picture + click to see it big with everyone's answers
+      const row = el('div', { class: 'mrow quiz' + (!m.read && m.from !== uid ? ' unread' : ''), title: '누르면 크게 봐요' },
+        el('img', { class: 'qthumb', src: m.img, alt: '' }),
+        el('div', { class: 'mb' }, el('div', { text: mailText(m) }), el('div', { class: 'mt', text: when(m.ts) })), x);
+      row.addEventListener('click', () => { if (!m.read) update(ref(db, `mail/${uid}/${id}`), { read: true }).catch(() => {}); window.api.openQuiz(`view:${id}`); });
+      box.append(row); continue;
     }
     const face = m.type === 'note_sent' ? (users[m.to] && manifest[users[m.to].char] ? manifest[users[m.to].char].face : null) : (manifest[m.char] ? manifest[m.char].face : null);
     box.append(el('div', { class: 'mrow' + (isUnreadable(m) && !m.read && m.from !== uid ? ' unread' : '') },

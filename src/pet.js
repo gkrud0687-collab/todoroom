@@ -1,7 +1,7 @@
 import { ref, onValue, onChildAdded, onDisconnect, set, update, remove, get, runTransaction, push, serverTimestamp } from 'firebase/database';
 import { db, ensureUser, manifest, todaysTodos, el } from './fb.js';
 import { play, voice, setSoundSettings } from './sound.js';
-import { sendEvent, sendMail, NOTE_COOLDOWN, CHEER_PHRASES, THROW_HAND, THROW_COOLDOWN, REWARD, GIFTS, giftById, drawGift, GIFT_TIERS, monthKey, prevMonthKey, pomoSettings, NOTE_MAX, MEGA_MAX, dndActive, PRANKS, NICK_MAX, NICK_MS, PEEL_MS, sendPrank } from './events.js';
+import { sendEvent, sendMail, saveQuizMail, NOTE_COOLDOWN, CHEER_PHRASES, THROW_HAND, THROW_COOLDOWN, REWARD, GIFTS, giftById, drawGift, GIFT_TIERS, monthKey, prevMonthKey, pomoSettings, NOTE_MAX, MEGA_MAX, dndActive, PRANKS, NICK_MAX, NICK_MS, PEEL_MS, sendPrank } from './events.js';
 import { elapsedOf } from './time.js';
 
 const SIZE = 112;
@@ -11,6 +11,8 @@ const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 const CHAR_SCALE = { black_cat: 0.85 };
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
 let frozen = false;
+const lastSpot = new Map(); // uid -> x where a friend's character last stood
+const goneTimers = new Map(); // uid -> timer: a friend whose presence vanished is kept a little while (blips)
 const FPS = { idle: 2.2, walk: 8, sit: 1.5, rest: 1, work: 2.5, happy: 6, held: 3, fall: 3, hit: 5, megaphone: 3 };
 const IDLE_SEQ = [0, 0, 0, 1, 0, 0, 0, 2, 0, 0];
 const ITEM_FLY = { poop: 'assets/props/poop_fly.png', banana: 'assets/props/banana.png', water: 'assets/props/water_balloon.png' };
@@ -51,7 +53,10 @@ class Pet {
     this.uid = uid; this.char = char; this.name = name; this.me = me;
     this.anims = manifest[char].anims;
     this.scale = CHAR_SCALE[char] || 1;
-    this.x = enter ? (Math.random() < 0.5 ? -SIZE : W) : rand(0, W - SIZE);
+    // a friend who was here a moment ago (connection blip) comes back to the same spot; with '그대로 멈춰라' nobody walks in
+    const spot = lastSpot.get(uid); const back = spot && Date.now() - spot.t < 120000 ? spot.x : undefined;
+    if (enter && (back !== undefined || frozen)) enter = false;
+    this.x = enter ? (Math.random() < 0.5 ? -SIZE : W) : back !== undefined ? clamp(back, 0, W - SIZE) : rand(0, W - SIZE);
     this.y = GROUND; this.vy = 0; this.dir = 1;
     this.state = 'idle'; this.until = 0; this.t = 0; this.frameSrc = '';
     this.todos = []; this.doneIds = null; this.lastDoneId = null;
@@ -629,7 +634,7 @@ function nextMega() {
   const text = el('div', { class: 'mtext', text: String(ev.text || '').slice(0, isNote ? NOTE_MAX : 40) });
   const who = el('div', { class: 'mwho' },
     manifest[ev.char] ? el('img', { src: manifest[ev.char].face, alt: '' }) : null,
-    el('span', { text: `${fromMe ? '나' : (ev.name || '친구')}의 ${isNote ? '쪽지' : ev.reply ? '확성기 답장' : '확성기'} · 클릭하면 닫혀요` }));
+    el('span', { text: `${fromMe ? '나' : (ev.name || '친구')}의 ${isNote ? '쪽지' : ev.reply ? `확성기 답장${ev.toName ? ` (→ ${ev.toName})` : ''}` : '확성기'} · 클릭하면 닫혀요` }));
   if (!fromMe && ev.from && ev.from !== myUid) { // notes and megaphones: reply right here (1:1 note to the sender)
     const rb = el('button', { class: 'reply ui', text: '답장' });
     rb.addEventListener('click', (e) => {
@@ -677,11 +682,11 @@ function openReply(m, existing) {
   }
   box.classList.add('replying');
   for (const n of [...box.children]) if (!n.classList.contains('mbg')) n.remove();
-  const ta = el('textarea', { class: 'mtext rin', maxlength: String(MAX), placeholder: mega ? `${name}에게 확성기로 답장 (${MAX}자까지)` : `${name}에게 보낼 답장 (${MAX}자까지)` });
+  const ta = el('textarea', { class: 'mtext rin', maxlength: String(MAX), placeholder: mega ? `모두에게 확성기로 답장 (${MAX}자까지)` : `${name}에게 보낼 답장 (${MAX}자까지)` });
   const cnt = el('em', { class: 'rcnt', text: `0/${MAX}` });
   const cancel = el('button', { class: 'rbtn grey', text: '취소' });
   const send = el('button', { class: 'rbtn', text: '보내기' });
-  const label = el('span', { text: mega ? `📢 ${name}에게 답장` : `${name}에게 답장` });
+  const label = el('span', { text: mega ? `📢 ${name}의 확성기에 모두에게 답장` : `${name}에게 답장` });
   const who = el('div', { class: 'mwho' }, manifest[m.char] ? el('img', { src: manifest[m.char].face, alt: '' }) : null, label, cnt, cancel, send);
   box.append(ta, who);
   let closed = false;
@@ -697,15 +702,19 @@ function openReply(m, existing) {
   const go = async () => {
     const text = ta.value.trim().slice(0, MAX);
     if (!text) { label.textContent = '보낼 말을 적어 주세요'; return; }
-    if (inDnd(online[to])) { label.textContent = '방해 금지 중이라 보낼 수 없어요'; return; }
+    if (!mega && inDnd(online[to])) { label.textContent = '방해 금지 중이라 보낼 수 없어요'; return; }
     const wait = NOTE_COOLDOWN - (Date.now() - lastNoteAt);
     if (wait > 0) { label.textContent = `${Math.ceil(wait / 1000)}초 뒤에 보낼 수 있어요`; return; }
     lastNoteAt = Date.now(); send.disabled = true; label.textContent = '보내는 중…';
     try {
-      if (mega) {
-        const mailId = await sendMail(myInfo, [to, myUid], { type: 'megaphone', reply: true, text, to, toName: String(name).slice(0, 12) });
+      if (mega) { // a megaphone reply is a megaphone too: everyone hears it (except friends in do-not-disturb)
+        const all = Object.keys((await get(ref(db, 'users'))).val() || {});
+        const skipped = all.filter((id) => id !== myUid && inDnd(online[id]));
+        const everyone = [...new Set([...all, myUid])].filter((id) => !skipped.includes(id));
+        const extra = { reply: true, toName: String(name).slice(0, 12) };
+        const mailId = await sendMail(myInfo, everyone, { type: 'megaphone', text, ...extra });
         update(ref(db, `mail/${myUid}/${mailId}`), { read: true }).catch(() => {});
-        if (online[to]) await sendEvent(myInfo, [to], { type: 'megaphone', reply: true, text, to, mailId });
+        await sendEvent(myInfo, [...Object.keys(online), myUid].filter((id) => everyone.includes(id)), { type: 'megaphone', text, mailId, ...extra });
       } else {
         const mailId = await sendMail(myInfo, [to], { type: 'note', text, to });
         const sentId = await sendMail(myInfo, [myUid], { type: 'note_sent', text, to, toName: String(name).slice(0, 12) });
@@ -820,7 +829,7 @@ function rewardPop(p) {
 // ---------- pomodoro engine (lives here because this window is always open) ----------
 let pomo = null;           // { mode: focus|break|paused|ready, todoId, endsAt, remaining, cycle, long }
 let myTodosAll = {};
-let pausedByAway = null;    // { todoId } when a plain todo timer was stopped by being away
+let pausedByAway = null;    // { todoIds: [...] } plain todo timers stopped by being away (several can run at once)
 let setPresence = () => {};
 let yielded = false; // another computer took over this character
 function savePomo() {
@@ -833,8 +842,7 @@ function todoPatchPause(id, at) {
   return { [`${id}/elapsed`]: elapsedOf(t, at), [`${id}/runningSince`]: null };
 }
 async function startTodoTimer(id) {
-  const now = Date.now(); let patch = {};
-  for (const [k, t] of Object.entries(myTodosAll)) if (k !== id && t && t.runningSince) patch = { ...patch, ...todoPatchPause(k, now) };
+  const now = Date.now(); const patch = {}; // other running timers keep going (two things at once)
   patch[`${id}/runningSince`] = now;
   await update(ref(db, `todos/${myUid}`), patch);
 }
@@ -907,13 +915,16 @@ async function onAway({ lastActive }) {
     savePomo();
     return;
   }
-  const running = Object.entries(myTodosAll).find(([, t]) => t && t.runningSince && !t.done);
-  if (running) {
-    const [id, t] = running;
-    const start = Number(t.runningSince);
-    const stopAt = Math.max(start, at);
-    update(ref(db, `todos/${myUid}/${id}`), { elapsed: (Number(t.elapsed) || 0) + Math.max(0, stopAt - start), runningSince: null }).catch(() => {});
-    pausedByAway = { todoId: id };
+  const running = Object.entries(myTodosAll).filter(([, t]) => t && t.runningSince && !t.done);
+  if (running.length) {
+    const patch = {};
+    for (const [id, t] of running) {
+      const start = Number(t.runningSince);
+      const stopAt = Math.max(start, at);
+      patch[`${id}/elapsed`] = (Number(t.elapsed) || 0) + Math.max(0, stopAt - start); patch[`${id}/runningSince`] = null;
+    }
+    update(ref(db, `todos/${myUid}`), patch).catch(() => {});
+    pausedByAway = { todoIds: running.map(([id]) => id) };
   }
 }
 function onBack() {
@@ -924,9 +935,9 @@ function onBack() {
     if (me && !me.hidden) voice(me.char, 'default');
     ask('자리 비운 동안 멈췄어요. 다시 시작할까요?', [['다시 시작', () => pomoCmd({ type: 'resume' })], ['그만하기', () => pomoCmd({ type: 'stop' })]]);
   } else if (pausedByAway) {
-    const { todoId } = pausedByAway; pausedByAway = null;
+    const ids = pausedByAway.todoIds || []; pausedByAway = null;
     if (me && !me.hidden) voice(me.char, 'default');
-    ask('자리 비운 동안 타이머를 멈췄어요. 다시 시작할까요?', [['다시 시작', () => startTodoTimer(todoId).catch(() => {})], ['괜찮아요', () => {}]]);
+    ask(`자리 비운 동안 타이머${ids.length > 1 ? ` ${ids.length}개를` : '를'} 멈췄어요. 다시 시작할까요?`, [['다시 시작', () => { const now = Date.now(); const patch = {}; for (const id of ids) if (myTodosAll[id] && !myTodosAll[id].done) patch[`${id}/runningSince`] = now; update(ref(db, `todos/${myUid}`), patch).catch(() => {}); }], ['괜찮아요', () => {}]]);
   }
 }
 
@@ -955,10 +966,20 @@ async function checkWinner() {
 }
 function watchWinner() {
   const pm = prevMonthKey();
+  let lastW = null; let midnight = null;
+  // the crown is shown only on the day the winner was decided (normally the 1st), not all month
+  const apply = () => {
+    const w = lastW;
+    const sameDay = w && w.ts && new Date(Number(w.ts)).toDateString() === new Date().toDateString();
+    const k = w && w.uid && sameDay ? w.uid : null;
+    if (k !== kingUid) { kingUid = k; for (const p of pets.values()) p.renderTag(); }
+    clearTimeout(midnight);
+    const t = new Date(); t.setHours(24, 0, 5, 0);
+    midnight = setTimeout(apply, t - Date.now());
+  };
   onValue(ref(db, `winners/${pm}`), (s) => {
     const w = s.val();
-    kingUid = w && w.uid ? w.uid : null;
-    for (const p of pets.values()) p.renderTag();
+    lastW = w; apply();
     if (w && w.uid === myUid && !w.gift && !boxShown && !yielded) dropBox(pm);
   }, () => {});
 }
@@ -1224,7 +1245,11 @@ async function main() {
     for (const [id, p] of [...pets]) {
       if (id === uid) continue;
       const info = all[id];
-      if (!info || info.hidden) { p.destroy(); pets.delete(id); unwatch(id); }
+      if (info && !info.hidden) { if (goneTimers.has(id)) { clearTimeout(goneTimers.get(id)); goneTimers.delete(id); window.api.log('pet', `친구 접속 끊김이 금방 돌아옴: ${p.name}`); } continue; }
+      const drop = () => { goneTimers.delete(id); lastSpot.set(id, { x: p.x, t: Date.now() }); if (pets.get(id) === p) { p.destroy(); pets.delete(id); unwatch(id); } };
+      if (info && info.hidden) { drop(); continue; } // they chose to hide: go right away
+      // presence gone: often just a short connection blip (or the other PC's self-heal) — wait before removing
+      if (!goneTimers.has(id)) goneTimers.set(id, setTimeout(() => { if (!online[id] || online[id].hidden) { drop(); window.api.log('pet', `친구 나감: ${p.name}`); } else goneTimers.delete(id); }, 25000));
     }
     firstPresence = false;
   }, (e) => console.error(e));
@@ -1249,6 +1274,8 @@ async function main() {
 
   // 그림 맞추기: a friend's new drawing quiz becomes a small card; when it ends everyone gets a toast
   let quizSeen = null; let quizTimer = null; const quizOpened = new Set();
+  const archived = new Set(); // quiz ids already put into the mailboxes from this PC
+  const archive = (q) => { if (yielded || archived.has(q.id) || !myInfo) return; archived.add(q.id); saveQuizMail(myInfo, q).catch((e) => window.api.log('quiz', `보관 실패: ${e.message}`)); };
   const openMine = (id) => { if (yielded || quizOpened.has(id)) return; quizOpened.add(id); window.api.openQuiz('mine'); };
   onValue(ref(db, 'quiz/current'), (snap) => {
     const q = snap.val();
@@ -1259,10 +1286,11 @@ async function main() {
     if (open) {
       if (q.from !== uid && !yielded && !myDndOn() && !cards.has('quiz:' + q.id) && !(quizPopBox && quizPopBox._id === q.id)) quizPop(q);
       quizSeen = q.id;
-      quizTimer = setTimeout(() => { removeCard('quiz:' + q.id); closeQuizPop(q.id); if (q.from === uid) openMine(q.id); toast(`⏰ ${q.from === uid ? '내' : (q.name || '친구') + '의'} 그림 문제 시간이 끝났어요. 정답은 "${q.answer}"`); }, Number(q.endsAt) - t + 500);
+      quizTimer = setTimeout(() => { removeCard('quiz:' + q.id); closeQuizPop(q.id); archive(q); if (q.from === uid) openMine(q.id); toast(`⏰ ${q.from === uid ? '내' : (q.name || '친구') + '의'} 그림 문제 시간이 끝났어요. 정답은 "${q.answer}"`); }, Number(q.endsAt) - t + 500);
       return;
     }
     removeCard('quiz:' + q.id); closeQuizPop(q.id);
+    archive(q); // ended (answer / stopped / time over): keep it in everyone's mailbox
     if (quizSeen === q.id) { // only announce endings we saw happening
       quizSeen = null;
       if (q.winner && q.from === uid) openMine(q.id); // my quiz was solved: show me the answers everyone wrote
