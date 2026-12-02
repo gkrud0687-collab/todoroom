@@ -32,7 +32,7 @@ export function applyTodoSeason(doc = document) {
   doc.body.append(deco);
 }
 
-// 가로 창(그림 맞추기·15일 보고서): 빨간 테두리 + 트리 장식 (눈은 그림을 방해하지 않게 넣지 않음)
+// 가로 창(그림 맞추기·15일 보고서): 빨간 테두리 + 트리 장식 + 종이 위에만 내리는 눈
 export function applyWideSeason(doc = document) {
   if (SEASON !== 'xmas') return;
   doc.body.classList.add('xmas');
@@ -44,5 +44,34 @@ export function applyWideSeason(doc = document) {
   deco.src = 'assets/ui/xmas_wide_deco.png'; deco.alt = ''; deco.draggable = false;
   Object.assign(deco.style, { position: 'absolute', left: '0', top: `${WIDE_DECO_TOP}px`, width: '500px', height: '400px', pointerEvents: 'none', zIndex: '40' });
   doc.body.append(deco);
+  // falling snow on the paper only; the drawing sheet and boxes sit on top of it
+  const bg = doc.querySelector('.bg');
+  if (bg) bg.after(makeSnow(doc, { left: 22, top: 58, width: 456, height: 318, n: 26 }));
 }
 export const WIDE_DECO_TOP = -5;
+
+function makeSnow(doc, { left, top, width, height, n }) {
+  if (!doc.getElementById('snowcss')) {
+    const st = doc.createElement('style'); st.id = 'snowcss';
+    st.textContent = `.snowfall2{position:absolute;overflow:hidden;border-radius:9px;pointer-events:none}
+.snowfall2 i{position:absolute;top:-16px;font-style:normal;color:#a9c8ee;text-shadow:0 0 1px #fff,0 0 3px #fff;animation:snowfall2 linear infinite;will-change:transform}
+@keyframes snowfall2{0%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(var(--dx),var(--half)) rotate(180deg)}100%{transform:translate(calc(var(--dx) * -0.4),var(--full)) rotate(360deg)}}`;
+    doc.head.append(st);
+  }
+  const box = doc.createElement('div'); box.className = 'snowfall2';
+  Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  box.style.setProperty('--half', `${Math.round((height + 20) / 2)}px`);
+  box.style.setProperty('--full', `${height + 20}px`);
+  for (let i = 0; i < n; i++) {
+    const f = doc.createElement('i'); f.textContent = '❄';
+    const dur = 9 + Math.random() * 9;
+    f.style.left = `${(i + Math.random()) * (width / n)}px`;
+    f.style.fontSize = `${(7 + Math.random() * 7).toFixed(1)}px`;
+    f.style.opacity = (0.45 + Math.random() * 0.4).toFixed(2);
+    f.style.animationDuration = `${dur.toFixed(1)}s`;
+    f.style.animationDelay = `${(-Math.random() * dur).toFixed(1)}s`;
+    f.style.setProperty('--dx', `${Math.round(Math.random() * 24 - 12)}px`);
+    box.append(f);
+  }
+  return box;
+}
