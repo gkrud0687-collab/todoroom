@@ -683,6 +683,14 @@ async function snapTest(outDir) {
     for (const t of [500, 5000, 20000, 30000]) { await wait(t); r.push(await pj('window.__todoroomDebug.enterState()')); }
     await shot(petWin, 'p8_end');
     fs.writeFileSync(path.join(outDir, 'p8.txt'), r.join('\n'));
+  } else if (process.env.TODOROOM_P18) {
+    // 12월 눈사람 던지기: the menu, then a throw from l1 to l2
+    const pj = (c) => petWin.webContents.executeJavaScript(c);
+    await pj(`window.__todoroomDebug.setup(); window.__todoroomDebug.popPranks()`); await wait(700); await shot(petWin, 'p18_menu');
+    await pj(`document.body.click()`); await wait(300);
+    await pj(`window.__todoroomDebug.lineup('idle')`); await wait(600);
+    await pj(`window.__todoroomDebug.fire({ type: 'throw', from: 'l1', to: 'l2', item: 'snow' })`);
+    for (let i = 0; i < 12; i++) { await wait(150); await shot(petWin, 'p18_' + String(i).padStart(2, '0')); }
   } else if (process.env.TODOROOM_P17) {
     // 12월 눈: every pet has gentle snow; l3 and l4 also get the little cloud
     const pj = (c) => petWin.webContents.executeJavaScript(c);

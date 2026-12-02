@@ -11,15 +11,15 @@ const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 const CHAR_SCALE = { black_cat: 0.85 };
 // seasonal accessory (12월 산타 모자): shown only while standing, walking or sitting; follows the head per frame
 import ACC from './acc.json';
-import { petSnowOn, snowBox } from './season.js';
+import { petSnowOn, snowBox, SEASON } from './season.js';
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
 let frozen = false;
 const lastSpot = new Map(); // uid -> x where a friend's character last stood
 const goneTimers = new Map(); // uid -> timer: a friend whose presence vanished is kept a little while (blips)
 const FPS = { idle: 2.2, walk: 8, sit: 1.5, rest: 1, work: 2.5, happy: 6, held: 3, fall: 3, hit: 5, megaphone: 3 };
 const IDLE_SEQ = [0, 0, 0, 1, 0, 0, 0, 2, 0, 0];
-const ITEM_FLY = { poop: 'assets/props/poop_fly.png', banana: 'assets/props/banana.png', water: 'assets/props/water_balloon.png' };
-const ITEM_HIT = { poop: 'assets/props/poop_hit.png', banana: 'assets/props/banana_hit.png' };
+const ITEM_FLY = { poop: 'assets/props/poop_fly.png', banana: 'assets/props/banana.png', water: 'assets/props/water_balloon.png', snow: 'assets/props/snowman_fly.png' };
+const ITEM_HIT = { poop: 'assets/props/poop_hit.png', banana: 'assets/props/banana_hit.png', snow: 'assets/props/snowman_hit.png' };
 
 const stage = document.getElementById('stage');
 let W = window.innerWidth, H = window.innerHeight, GROUND = H - 48;
@@ -398,7 +398,7 @@ function fillPop(p) {
     row.append(el('div', { class: 'busy' }, el('img', { src: 'assets/ui/focus_badge.png', alt: '' }), el('span', { text: '집중 중이라 장난칠 수 없어요' })));
   } else {
     const grid = el('div', { class: 'pgrid' });
-    for (const [item, label] of [['poop', '똥'], ['banana', '바나나']]) {
+    for (const [item, label] of [['poop', '똥'], ['banana', '바나나'], ...(SEASON === 'xmas' ? [['snow', '눈사람']] : [])]) {
       const b = el('button', { class: 'act ui' }, el('img', { src: ITEM_FLY[item], alt: '' }), el('span', { text: label }));
       b.addEventListener('click', (e) => { e.stopPropagation(); requestThrow(p.uid, item); });
       grid.append(b);

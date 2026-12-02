@@ -509,7 +509,7 @@ function renderThrowList() {
       });
       btns.append(b);
     }
-    for (const [item, label, src] of [['banana', '바나나', 'assets/props/banana.png'], ['poop', '똥', 'assets/props/poop_fly.png']]) {
+    for (const [item, label, src] of [['banana', '바나나', 'assets/props/banana.png'], ['poop', '똥', 'assets/props/poop_fly.png'], ...(SEASON === 'xmas' ? [['snow', '눈사람', 'assets/props/snowman_fly.png']] : [])]) {
       const b = el('button', {}, el('img', { src, alt: '' }), label);
       b.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -621,7 +621,7 @@ function mailText(m) {
   if (m.type === 'megaphone') return `📢 ${who}: ${m.text || ''}`;
   if (m.type === 'note') return `✉ ${who}의 쪽지: ${m.text || ''}`;
   if (m.type === 'note_sent') return `✉ ${m.toName || '친구'} 님에게 보낸 쪽지: ${m.text || ''}`;
-  if (m.type === 'throw') return `${m.item === 'banana' ? '🍌' : '💩'} ${m.from === uid ? '내가' : `${m.name || '친구'} 님이`} ${m.item === 'banana' ? '바나나를' : '똥을'} 던졌어요`;
+  if (m.type === 'throw') { const t = { banana: ['🍌', '바나나를'], snow: ['⛄', '눈사람을'] }[m.item] || ['💩', '똥을']; return `${t[0]} ${m.from === uid ? '내가' : `${m.name || '친구'} 님이`} ${t[1]} 던졌어요`; }
   if (m.type === 'prank') {
     const pr = PRANKS[m.kind]; const nm = m.from === uid ? '내가' : `${m.name || '친구'} 님이`;
     if (m.kind === 'peel') return `🍌 ${m.name || '친구'} 님이 놓은 바나나 껍질을 밟았어요`;
