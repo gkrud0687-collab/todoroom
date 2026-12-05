@@ -16,12 +16,12 @@
   .ib:hover{filter:brightness(1.06) drop-shadow(0 1px 2px rgba(80,60,140,.35))}
   .ib.off{opacity:.45}
   .content{position:absolute;left:30px;top:66px;width:340px;height:376px;display:flex;flex-direction:column}
-  .head{display:flex;align-items:center;gap:10px;margin-bottom:6px;margin-top:5px}
-  .face{width:52px;height:52px;object-fit:contain}
+  .head{display:flex;align-items:center;gap:10px;margin-bottom:4px;margin-top:2px}
+  .face{width:48px;height:48px;object-fit:contain}
   .h1{font-size:17px;font-weight:700}
   .date{font-size:12px;opacity:.75;white-space:nowrap}
   ul{list-style:none;margin:0;padding:0;flex:1}
-  li{display:flex;align-items:center;gap:6px;height:44px;border-bottom:1.5px dashed rgba(100,80,140,.22)}
+  li{display:flex;align-items:center;gap:6px;height:38px;border-bottom:1.5px dashed rgba(100,80,140,.22)}
   .cb{width:30px;height:30px;flex:none;border:0;padding:0;background:none;cursor:pointer}
   .cb img{width:100%;height:100%}
   .cb:disabled{opacity:.35;cursor:default}
@@ -31,7 +31,28 @@
   .del{width:24px;height:24px;flex:none;border:0;background:none;color:rgba(80,60,110,.45);font-size:18px;cursor:pointer;visibility:hidden}
   li:hover .del.on{visibility:visible}
   .foot{display:flex;align-items:center;gap:4px;height:40px}
-  .frz{display:flex;align-items:center;gap:8px;height:38px;margin:4px 0 6px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.55);border:1.5px solid rgba(120,100,170,.25);font:700 13px "Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:#4b3c8c;cursor:pointer;text-align:left;flex:none}
+  /* month / week goals: two slim rows under the header; tapping one opens the 5-goal panel */
+  .goals{display:flex;flex-direction:column;gap:3px;flex:none;margin:0 0 2px}
+  .goal{display:flex;align-items:center;gap:6px;height:23px;padding:0 8px;border-radius:9px;border:1.5px solid rgba(120,100,170,.22);background:rgba(255,255,255,.55);font:12px var(--font),"Malgun Gothic",system-ui,sans-serif;color:#3b2f4a;cursor:pointer;text-align:left;min-width:0}
+  .goal:hover,.goal.open{background:rgba(255,255,255,.8)}
+  .goal .gk{flex:none;font-weight:700;color:#6b5ca8;font-size:11px;min-width:38px}
+  .goal .gt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .goal .gt.empty{opacity:.45}
+  .goal .gt.done{text-decoration:line-through;text-decoration-color:#e03131;text-decoration-thickness:2px;color:rgba(60,47,74,.55)}
+  .goal .gc{flex:none;font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+  .goal .gv{flex:none;font-size:10px;opacity:.5}
+  .gpanel{top:170px;bottom:auto;max-height:270px}
+  .gph{display:flex;align-items:center}
+  .gx{margin-left:auto;border:0;background:none;font-size:18px;color:rgba(80,60,110,.55);cursor:pointer;padding:0 2px}
+  .grow{display:flex;align-items:center;gap:4px;height:33px;border-bottom:1.5px dashed rgba(100,80,140,.18)}
+  .grow:last-child{border-bottom:0}
+  .grow .cb{width:24px;height:24px}
+  .grow input.t{font-size:13px;color:#3b2f4a}
+  .grow.done input.t{text-decoration:line-through;text-decoration-color:#e03131;text-decoration-thickness:2px;color:rgba(60,47,74,.55)}
+  .gstar,.gdel{width:22px;height:22px;flex:none;border:0;background:none;cursor:pointer;font-size:15px;padding:0;color:rgba(80,60,110,.45)}
+  .gstar.on{color:#f59e0b}
+  .gstar:disabled,.gdel:disabled{visibility:hidden}
+  .frz{display:flex;align-items:center;gap:8px;height:34px;margin:3px 0 4px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.55);border:1.5px solid rgba(120,100,170,.25);font:700 13px "Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:#4b3c8c;cursor:pointer;text-align:left;flex:none}
   .frz:hover{background:rgba(255,255,255,.75)}
   .frz .ic{font-size:18px}
   .frz .st{font-size:12px;font-weight:600;opacity:.7}
@@ -189,6 +210,10 @@
         <button class="ib" id="reportBtn" title="15일 보고서"><img src="assets/ui/btn_report.png" alt="보고서"></button>
       </div>
     </div>
+    <div class="goals">
+      <button class="goal" id="goalM" title="이달 목표 (누르면 5개 모두 보여요)"></button>
+      <button class="goal" id="goalW" title="이번 주 목표 (누르면 5개 모두 보여요)"></button>
+    </div>
     <ul id="list"></ul>
     <button class="frz" id="freezeBtn" title="켜면 내 화면의 캐릭터들이 걸어 다니지 않고 제자리에 서 있어요. 장난에는 반응해요."><span class="ic">🧊</span>그대로 멈춰라<span class="st" id="freezeSt"></span><span class="sw" id="freezeSw"></span></button>
     <div class="foot">
@@ -257,6 +282,11 @@
     <div class="btns"><input class="field" id="pwIn" type="password" maxlength="40" placeholder="비밀번호 (6자 이상)" style="flex:1;min-width:0"><button class="test" id="pwSave">비밀번호 정하기</button></div>
     <hr>
     <button class="test quit" id="quit">프로그램 종료</button>
+  </div>
+  <div class="panel gpanel" id="goalPanel">
+    <div class="gph"><b id="goalTitle"></b><button class="gx" id="goalClose" title="닫기">×</button></div>
+    <div class="hint">5개까지 · ★ 누른 목표가 줄에 보여요 · 완료하면 간식 1개</div>
+    <div id="goalRows"></div>
   </div>
   <div class="panel" id="moodPanel">
     <b>오늘의 기분</b>

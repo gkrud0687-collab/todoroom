@@ -331,15 +331,125 @@ function toggle(item) {
   if (reward) runTransaction(ref(db, `rewards/${uid}/${monthKey(Date.now())}`), (n) => (Number(n) || 0) + 1).catch((e) => log(`보상 저장 실패: ${e && (e.code || e.message)}`));
 }
 
+// ---------- month / week goals (only I can see them; kept in prefs/{uid}/goals) ----------
+// goals/{m|w}/{key}/{id} = { text, done, doneAt, createdAt, star, rewarded }
+//   m key = 'YYYY-MM', w key = the Sunday the week starts on ('YYYY-MM-DD')
+// Each goal gives one snack the first time it is completed (same as a to-do). Max 5 per month / week.
+const GOAL_MAX = 5;
+let goals = { m: {}, w: {} };
+let goalOpen = null; // 'm' | 'w' while the goal panel is open
+let goalPanelStale = false;
+let goalRefocus = false; // Enter on a new goal: jump to the next empty line
+function weekStart(ts = Date.now()) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; }
+function goalKey(kind) { return kind === 'm' ? monthKey() : dayKey(weekStart().getTime()); }
+function goalPath(kind) { return `prefs/${uid}/goals/${kind}/${goalKey(kind)}`; }
+function goalList(kind) {
+  const obj = (goals[kind] && goals[kind][goalKey(kind)]) || {};
+  return Object.entries(obj).filter(([, g]) => g && typeof g.text === 'string')
+    .map(([id, g]) => ({ id, ...g })).sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)).slice(0, GOAL_MAX);
+}
+function goalRep(list) { return list.find((g) => g.star) || list[0] || null; }
+function goalLabel(kind) {
+  if (kind === 'm') return `${new Date().getMonth() + 1}월 목표`;
+  const a = weekStart(), b = new Date(a); b.setDate(a.getDate() + 6);
+  return `이번 주 목표 (${a.getMonth() + 1}/${a.getDate()}~${b.getMonth() + 1}/${b.getDate()})`;
+}
+function renderGoals() {
+  for (const kind of ['m', 'w']) {
+    const list = goalList(kind), rep = goalRep(list);
+    const btn = $(kind === 'm' ? '#goalM' : '#goalW'); btn.textContent = '';
+    btn.classList.toggle('open', goalOpen === kind && $('#goalPanel').classList.contains('show'));
+    const done = list.filter((g) => g.done).length;
+    btn.append(
+      el('span', { class: 'gk', text: kind === 'm' ? `${new Date().getMonth() + 1}월` : '이번 주' }),
+      el('span', { class: 'gt' + (rep && rep.done ? ' done' : '') + (rep ? '' : ' empty'), text: rep ? (rep.star ? '★ ' : '') + rep.text : '목표를 적어 보세요' }),
+      el('span', { class: 'gc', text: list.length ? `${done}/${list.length}` : '' }),
+      el('span', { class: 'gv', text: '▾' }));
+  }
+  if (goalOpen) renderGoalPanel();
+}
+function renderGoalPanel() {
+  const box = $('#goalRows');
+  if (box.contains(document.activeElement)) { goalPanelStale = true; return; } // don't wipe what is being typed
+  goalPanelStale = false;
+  const kind = goalOpen, list = goalList(kind);
+  $('#goalTitle').textContent = goalLabel(kind);
+  box.textContent = '';
+  for (let i = 0; i < GOAL_MAX; i++) {
+    const g = list[i];
+    const cb = el('button', { class: 'cb', title: g ? (g.done ? '완료 취소' : '완료') : '' },
+      el('img', { src: g && g.done ? 'assets/ui/checkbox_checked.png' : 'assets/ui/checkbox_empty.png', alt: '' }));
+    if (!g) cb.disabled = true; else cb.addEventListener('click', () => toggleGoal(kind, g));
+    const inp = el('input', { class: 't', maxlength: String(MAX_TEXT), placeholder: i === list.length ? '목표 적기' : '' });
+    inp.value = g ? g.text : '';
+    if (!g && i > list.length) inp.disabled = true;
+    inp.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { if (!g && inp.value.trim()) goalRefocus = true; inp.blur(); }
+      if (e.key === 'Escape') { inp.value = g ? g.text : ''; inp.blur(); }
+    });
+    inp.addEventListener('blur', () => saveGoal(kind, g, inp.value.trim()));
+    const star = el('button', { class: 'gstar' + (g && g.star ? ' on' : ''), text: g && g.star ? '★' : '☆', title: '대표 목표로 (줄에 보여요)' });
+    if (!g) star.disabled = true; else star.addEventListener('click', () => starGoal(kind, g));
+    const del = el('button', { class: 'gdel', text: '×', title: '지우기' });
+    if (!g) del.disabled = true; else del.addEventListener('click', () => remove(ref(db, `${goalPath(kind)}/${g.id}`)).catch(fail));
+    box.append(el('div', { class: 'grow' + (g && g.done ? ' done' : '') }, cb, inp, star, del));
+  }
+  if (goalRefocus && list.length) {
+    goalRefocus = false;
+    const next = [...box.querySelectorAll('input.t')].find((x) => !x.disabled && !x.value);
+    if (next) next.focus();
+  }
+}
+function saveGoal(kind, g, text) {
+  text = text.slice(0, MAX_TEXT);
+  if (g) {
+    if (!text) remove(ref(db, `${goalPath(kind)}/${g.id}`)).catch(fail);
+    else if (text !== g.text) update(ref(db, `${goalPath(kind)}/${g.id}`), { text }).catch(fail);
+  } else if (text && goalList(kind).length < GOAL_MAX) {
+    set(push(ref(db, goalPath(kind))), { text, done: false, createdAt: Date.now() }).catch(fail);
+  }
+  if (goalPanelStale) setTimeout(() => { if (goalOpen) renderGoalPanel(); }, 0);
+}
+function toggleGoal(kind, g) {
+  const done = !g.done;
+  if (done) play('complete');
+  const patch = { done, doneAt: done ? Date.now() : null };
+  // one snack per goal, the first time it is completed (unchecking and checking again gives nothing)
+  const reward = done && !g.rewarded;
+  if (reward) patch.rewarded = true;
+  update(ref(db, `${goalPath(kind)}/${g.id}`), patch).catch(fail);
+  if (reward) runTransaction(ref(db, `rewards/${uid}/${monthKey(Date.now())}`), (n) => (Number(n) || 0) + 1).catch((e) => log(`보상 저장 실패: ${e && (e.code || e.message)}`));
+}
+function starGoal(kind, g) {
+  const patch = {};
+  for (const x of goalList(kind)) patch[`${x.id}/star`] = x.id === g.id ? !g.star : null;
+  update(ref(db, goalPath(kind)), patch).catch(fail);
+}
+function openGoals(kind) {
+  const panel = $('#goalPanel');
+  if (panel.classList.contains('show') && goalOpen === kind) { panel.classList.remove('show'); goalOpen = null; renderGoals(); return; }
+  for (const p of POPUPS) if (p !== '#goalPanel') $(p).classList.remove('show');
+  panel.classList.add('show'); goalOpen = kind; renderGoals();
+  const first = [...$('#goalRows').querySelectorAll('input.t')].find((x) => !x.disabled && !x.value);
+  if (first && !goalList(kind).length) first.focus();
+}
+$('#goalM').addEventListener('click', (e) => { e.stopPropagation(); openGoals('m'); });
+$('#goalW').addEventListener('click', (e) => { e.stopPropagation(); openGoals('w'); });
+$('#goalClose').addEventListener('click', () => { $('#goalPanel').classList.remove('show'); goalOpen = null; renderGoals(); });
+
 // ---------- popups (only one open at a time) ----------
-const POPUPS = ['#swatches', '#panel', '#moodPanel', '#megaPanel', '#throwPanel', '#scPanel', '#giftPanel', '#mailPanel', '#notePanel', '#trashPanel', '#dndPanel'];
+const POPUPS = ['#swatches', '#panel', '#moodPanel', '#megaPanel', '#throwPanel', '#scPanel', '#giftPanel', '#mailPanel', '#notePanel', '#trashPanel', '#dndPanel', '#goalPanel'];
 function togglePopup(sel) {
   for (const p of POPUPS) if (p !== sel) $(p).classList.remove('show');
   $(sel).classList.toggle('show');
 }
 document.addEventListener('click', (e) => {
   for (const p of POPUPS) { const n = $(p); if (!n.contains(e.target)) n.classList.remove('show'); }
+  if (goalOpen && !$('#goalPanel').classList.contains('show')) { goalOpen = null; renderGoals(); }
 });
+// rows inside the goal panel are rebuilt on every change, so a click there must not count as "outside"
+$('#goalPanel').addEventListener('click', (e) => e.stopPropagation());
 
 // ---------- settings ----------
 function syncPanel() {
@@ -820,6 +930,11 @@ async function main() {
       render();
       checkReport();
     }, fail);
+    onValue(ref(db, `prefs/${uid}/goals`), (snap) => {
+      const v = snap.val() || {};
+      goals = { m: v.m || {}, w: v.w || {} };
+      renderGoals();
+    }, fail);
     onValue(ref(db, 'users'), (snap) => { users = snap.val() || {}; render(); renderLink(); if ($('#giftPanel').classList.contains('show')) renderGiftPanel(); }, () => {});
     onValue(ref(db, 'rewards'), (snap) => { rewards = snap.val() || {}; renderMyReward(); if ($('#giftPanel').classList.contains('show')) renderGiftPanel(); }, () => {});
     onValue(ref(db, `gifts/${uid}`), (snap) => { gifts = snap.val() || {}; if ($('#giftPanel').classList.contains('show')) renderGiftPanel(); }, () => {});
@@ -881,5 +996,6 @@ window.__todoroomDebug = {
   openTrash() { togglePopup('#trashPanel'); renderTrash(); },
   openMail() { togglePopup('#mailPanel'); renderMail(); },
   openSettings() { togglePopup('#panel'); fillMonitors(); const p = $('#panel'); p.scrollTop = p.scrollHeight; },
+  goals(g, open) { uid = 'me'; goals = g; if (open) openGoals(open); else renderGoals(); },
   handoff(on, rp) { yielded = on; remotePomo = rp || null; $('#handoff').classList.toggle('show', on); render(); renderLink(); },
 };
