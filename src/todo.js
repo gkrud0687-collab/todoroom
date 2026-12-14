@@ -3,7 +3,7 @@ import { EmailAuthProvider, linkWithCredential, updatePassword } from 'firebase/
 import { db, auth, loginEmail, ensureUser, manifest, MEMO_COLORS, MAX_TODOS, MAX_TEXT, todaysTodos, el } from './fb.js';
 import { play, setSoundSettings, getSoundSettings } from './sound.js';
 import { sendEvent, sendMail, MOOD_MAX, MEGA_MAX, MEGA_COOLDOWN, THROW_COOLDOWN, REWARD, giftById, monthKey, pomoSettings, MAIL_KEEP, NOTE_MAX, NOTE_COOLDOWN, TRASH_KEEP_MS, dndActive, dndUntilText, PRANKS, NICK_MAX, sendPrank } from './events.js';
-import { fmtDuration, elapsedOf, RETENTION_MS, dayKey } from './time.js';
+import { fmtDuration, elapsedOf, RETENTION_MS, RETENTION_DAYS, DAY_MS, dayKey } from './time.js';
 import { applyTodoSeason, SEASON } from './season.js';
 
 const $ = (s) => document.querySelector(s);
@@ -880,12 +880,40 @@ function buildMail() {
 }
 
 // ---------- 15-day report ----------
+// The automatic report shows once every RETENTION_DAYS days. On the other days,
+// to-dos older than RETENTION_DAYS are cleaned up quietly (through the trash).
+function daysSince(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+  if (!m) return Infinity;
+  const then = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((today.getTime() - then) / DAY_MS);
+}
+async function quietCleanup() {
+  if (!uid) return;
+  const cutoff = Date.now() - RETENTION_MS;
+  const expired = Object.entries(allTodos).filter(([, t]) => t && typeof t.text === 'string' && Number(t.createdAt) < cutoff);
+  if (!expired.length) return;
+  const patch = {};
+  for (const [id, t] of expired) {
+    expectedGone.add(id);
+    patch[`todos/${uid}/${id}`] = null;
+    patch[`trash/${uid}/${id}`] = trashRecord(t, '15일 정리');
+  }
+  try {
+    try { await update(ref(db), patch); }
+    catch (e) { const p2 = {}; for (const [id] of expired) p2[id] = null; await update(ref(db, `todos/${uid}`), p2); }
+    log(`15일 지난 할 일 ${expired.length}개 조용히 정리`);
+  } catch (e) {
+    for (const [id] of expired) expectedGone.delete(id);
+    log(`15일 정리 실패(다음 실행 때 다시 시도): ${e && (e.code || e.message)}`);
+  }
+}
 function checkReport() {
   if (reportChecked) return;
   reportChecked = true;
-  const cutoff = Date.now() - RETENTION_MS;
-  const expired = Object.values(allTodos).filter((t) => t && Number(t.createdAt) < cutoff);
-  if (expired.length && config.lastReport !== dayKey(Date.now())) window.api.openReport(true);
+  if (daysSince(config.lastReport) >= RETENTION_DAYS) window.api.openReport(true); // cleans up when closed
+  else quietCleanup();
 }
 
 async function main() {
