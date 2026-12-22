@@ -339,6 +339,7 @@ const GOAL_MAX = 5;
 let goals = { m: {}, w: {} };
 let goalOpen = null; // 'm' | 'w' while the goal panel is open
 let goalPanelStale = false;
+let goalPress = false; // mouse button is down inside the panel: rebuilding now would lose the click
 let goalRefocus = false; // Enter on a new goal: jump to the next empty line
 function weekStart(ts = Date.now()) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; }
 function goalKey(kind) { return kind === 'm' ? monthKey() : dayKey(weekStart().getTime()); }
@@ -370,7 +371,10 @@ function renderGoals() {
 }
 function renderGoalPanel() {
   const box = $('#goalRows');
-  if (box.contains(document.activeElement)) { goalPanelStale = true; return; } // don't wipe what is being typed
+  // don't wipe what is being typed. Only a text line counts: a clicked checkbox / star / x also keeps
+  // the focus, and waiting for that one left the panel showing the old state until it was reopened
+  const act = document.activeElement;
+  if (goalPress || (act && act.matches('input.t') && box.contains(act))) { goalPanelStale = true; return; }
   goalPanelStale = false;
   const kind = goalOpen, list = goalList(kind);
   $('#goalTitle').textContent = goalLabel(kind);
@@ -436,6 +440,11 @@ function openGoals(kind) {
 }
 $('#goalM').addEventListener('click', (e) => { e.stopPropagation(); openGoals('m'); });
 $('#goalW').addEventListener('click', (e) => { e.stopPropagation(); openGoals('w'); });
+$('#goalRows').addEventListener('pointerdown', () => { goalPress = true; });
+for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => {
+  if (!goalPress) return;
+  setTimeout(() => { goalPress = false; if (goalPanelStale && goalOpen) renderGoalPanel(); }, 0); // after the click itself
+});
 $('#goalClose').addEventListener('click', () => { $('#goalPanel').classList.remove('show'); goalOpen = null; renderGoals(); });
 
 // ---------- popups (only one open at a time) ----------
