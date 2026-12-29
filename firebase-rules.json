@@ -149,6 +149,33 @@
           }
         }
       }
+    },
+    "together": {
+      ".read": "auth != null",
+      "plans": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['place', 'start', 'end', 'since']) && newData.child('start').isNumber() && newData.child('end').isNumber() && newData.child('since').isNumber()"
+        }
+      },
+      "talk": {
+        "$owner": {
+          "$todoId": {
+            "$cid": {
+              ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('uid').val() === auth.uid || auth.uid === $owner)))",
+              ".validate": "newData.hasChildren(['uid', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 80 && newData.child('ts').isNumber()"
+            }
+          }
+        }
+      },
+      "days": {
+        "$date": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['n', 'done', 'stamp']) && newData.child('n').isNumber() && newData.child('done').isNumber() && newData.child('stamp').isBoolean()"
+          }
+        }
+      }
     }
   }
 }

@@ -1,0 +1,13 @@
+[
+  {
+    "version": "0.12.0",
+    "title": "함께 보기가 생겼어요!",
+    "items": [
+      { "icon": "assets/ui/btn_together.png", "head": "책 버튼 = 함께 보기", "text": "할 일 창 맨 위의 책을 누르면 넷의 할 일이 한눈에!" },
+      { "icon": "assets/ui/stamp.png", "head": "다 하면 참 잘했어요 도장", "text": "★로 ‘오늘 꼭’ 하나를 고르고, 적은 걸 다 끝내면 쾅!" },
+      { "icon": "assets/ui/checkbox_empty.png", "head": "밀린 일이 남아 있어요", "text": "며칠째인지 보여요. 날짜를 옮기거나 그만둘 수 있어요." },
+      { "icon": "assets/ui/btn_note.png", "head": "할 일에 코멘트", "text": "친구 할 일을 누르고 한마디 남겨 보세요." },
+      { "icon": "assets/props/poke_finger.png", "head": "안 적으면 다 같이 알아요", "text": "시작하고 1시간이 지나면 친구들에게 알림이 가요." }
+    ]
+  }
+]

@@ -30,6 +30,10 @@
   li.done input.t{text-decoration:line-through;text-decoration-color:#e03131;text-decoration-thickness:2px;color:rgba(60,47,74,.55)}
   .del{width:24px;height:24px;flex:none;border:0;background:none;color:rgba(80,60,110,.45);font-size:18px;cursor:pointer;visibility:hidden}
   li:hover .del.on{visibility:visible}
+  .star{width:20px;height:24px;flex:none;border:0;padding:0;background:none;font-size:16px;line-height:24px;color:rgba(80,60,110,.38);cursor:pointer}
+  .star:hover{color:#f59e0b}
+  .star.on{color:#f59e0b}
+  .star:disabled{cursor:default}
   .foot{display:flex;align-items:center;gap:4px;height:40px}
   /* month / week goals: two slim rows under the header; tapping one opens the 5-goal panel */
   .goals{display:flex;flex-direction:column;gap:3px;flex:none;margin:0 0 2px}
@@ -196,6 +200,7 @@
   <div class="bar"></div>
   <div class="title">꼬물이 마을</div>
   <div class="tbtns">
+    <button class="ib" id="togetherBtn" title="함께 보기 (넷의 할 일)"><img src="assets/ui/btn_together.png" alt="함께 보기"></button>
     <button class="ib" id="pin" title="항상 위에 고정"><img src="assets/ui/btn_pin.png" alt="고정"></button>
     <button class="ib" id="min" title="최소화"><img src="assets/ui/btn_minimize.png" alt="최소화"></button>
     <button class="ib" id="close" title="닫기 (트레이에서 다시 열 수 있어요)"><img src="assets/ui/btn_close.png" alt="닫기"></button>
@@ -266,6 +271,8 @@
     <label class="opt"><span>내 캐릭터 숨기기</span><input type="checkbox" id="hMine"></label>
     <label class="opt"><span>모든 캐릭터 숨기기</span><input type="checkbox" id="hAll"></label>
     <div class="hint">숨기면 친구 화면에서도 내 캐릭터가 안 보여요.</div>
+    <label class="opt"><span>할 일 알림 받기</span><input type="checkbox" id="alertsOn"></label>
+    <label class="opt"><span>내 시간·쉬는 요일</span><button class="test" id="planBtn">바꾸기</button></label>
     <label class="opt" id="petSnowRow"><span>캐릭터 주변 눈 내리기 (12월)</span><input type="checkbox" id="petSnow"></label>
     <label class="opt"><span>캐릭터가 나올 모니터</span><select class="field" id="monSel" style="width:150px"></select></label>
     <hr>

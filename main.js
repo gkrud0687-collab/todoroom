@@ -271,7 +271,7 @@ function setFreeze(on) {
 }
 function hideState() { return { mine: false, all: false, ...(config.hide || {}) }; }
 function broadcastConfig() {
-  for (const w of [petWin, todoWin, setupWin, reportWin]) if (w && !w.isDestroyed()) w.webContents.send('config:changed', config);
+  for (const w of [petWin, todoWin, setupWin, reportWin, togetherWin, newsWin]) if (w && !w.isDestroyed()) w.webContents.send('config:changed', config);
 }
 function setHide(partial) {
   config.hide = { ...hideState(), ...partial };
@@ -281,6 +281,7 @@ function appMenuTemplate() {
   const h = hideState();
   return [
     { label: '할 일 창 열기', click: () => createTodo() },
+    { label: '📖 함께 보기', click: () => createTogether() },
     { label: '🖍 그림 맞추기', click: () => createQuiz() },
     { type: 'separator' },
     { label: dndOn() ? `🔕 방해 금지 켜짐 (${config.dnd.until == null ? '직접 끌 때까지' : new Date(config.dnd.until).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) + '까지'})` : '방해 금지', submenu: [
@@ -298,6 +299,7 @@ function appMenuTemplate() {
     { label: '캐릭터 다시 불러오기', click: () => recreatePet('메뉴에서 다시 불러오기') },
     { label: '캐릭터·이름 바꾸기', click: () => createSetup() },
     { type: 'separator' },
+    { label: '바뀐 점 보기', click: () => createNews('news') },
     { label: updateLabel(), enabled: !!updater && updateState !== 'checking' && updateState !== 'downloading', click: () => updateMenuClick() },
     { label: '종료', click: () => { quitting = true; app.quit(); } },
   ];
@@ -316,6 +318,7 @@ function refreshJumpList() {
   try {
     app.setUserTasks([
       task('할 일 창 열기', '--todoroom-open'),
+      task('함께 보기', '--todoroom-together'),
       task(dndOn() ? '방해 금지 끄기' : '방해 금지 켜기', '--todoroom-dnd'),
       task(h.mine ? '내 캐릭터 다시 보이기' : '내 캐릭터 숨기기', '--todoroom-hide-mine'),
       task(h.all ? '모든 캐릭터 다시 보이기' : '모든 캐릭터 숨기기', '--todoroom-hide-all'),
@@ -334,6 +337,7 @@ function handleArgs(argv) {
   if (has('--todoroom-hide-all')) { setHide({ all: !hideState().all }); return true; }
   if (has('--todoroom-setup')) { createSetup(); return true; }
   if (has('--todoroom-reload-pets')) { recreatePet('작업표시줄 메뉴에서 다시 불러오기'); return true; }
+  if (has('--todoroom-together')) { createTogether(); return true; }
   if (has('--todoroom-open')) { createTodo(); return true; }
   if (has('--todoroom-dnd')) { setDnd(dndOn() ? 'off' : 'manual'); return true; }
   if (has('--todoroom-freeze')) { setFreeze(!config.freeze); return true; }
@@ -377,6 +381,48 @@ function createQuiz(reason = '') {
   quizWin.on('hide', () => logLine('quiz', '창 숨겨짐'));
 }
 
+// ---------- '함께 보기' 창 ----------
+let togetherWin = null;
+function createTogether(target) {
+  const send = () => { if (target && togetherWin) togetherWin.webContents.send('together:pick', target); };
+  if (togetherWin) { if (togetherWin.isMinimized()) togetherWin.restore(); togetherWin.show(); togetherWin.moveTop(); togetherWin.focus(); send(); return; }
+  const onTodo = todoWin && !todoWin.isDestroyed() && todoWin.isVisible() && !todoWin.isMinimized() ? todoWin.getBounds() : null;
+  const wa = (onTodo ? screen.getDisplayMatching(onTodo) : screen.getPrimaryDisplay()).workArea;
+  const z = Math.min(1, (wa.width - 10) / 980, (wa.height - 10) / 720); // 작은 화면에서는 줄여서 전부 보이게
+  const width = Math.round(980 * z), height = Math.round(720 * z);
+  let x = wa.x + Math.round((wa.width - width) / 2); const y = wa.y + Math.round((wa.height - height) / 2);
+  if (onTodo && onTodo.x > x && onTodo.x < x + width) x = Math.max(wa.x, onTodo.x - width - 6); // 할 일 창을 가리지 않게
+  togetherWin = new BrowserWindow({
+    x, y, width, height, frame: false, transparent: true, resizable: false, maximizable: false,
+    title: '함께 보기', icon: path.join(__dirname, 'assets/ui/app_icon.png'), show: false, webPreferences: { ...webPrefs, zoomFactor: z },
+  });
+  togetherWin.loadFile('together.html');
+  togetherWin.webContents.on('did-finish-load', () => { if (togetherWin) { togetherWin.webContents.setZoomFactor(z); send(); } });
+  togetherWin.once('ready-to-show', () => togetherWin && togetherWin.show());
+  togetherWin.webContents.on('render-process-gone', (_e, d) => logLine('together', `창 화면 꺼짐: ${d && d.reason}`));
+  togetherWin.on('closed', () => { togetherWin = null; });
+}
+
+// ---------- 업데이트 뒤 '바뀐 점' (버전마다 한 번) ----------
+let newsWin = null;
+const verNum = (v) => String(v || '0').split('.').map(Number).reduce((a, n) => a * 1000 + (n || 0), 0);
+const unseenNews = () => { try { return require('./src/news.json').some((n) => verNum(n.version) > verNum(config.newsSeen) && verNum(n.version) <= verNum(app.getVersion())); } catch (e) { logLine('news', e.message); return false; } };
+function createNews(step = 'news', from = '') {
+  if (newsWin) { newsWin.show(); newsWin.moveTop(); newsWin.focus(); return; }
+  newsWin = new BrowserWindow({
+    width: 500, height: 400, frame: false, transparent: true, resizable: false, maximizable: false,
+    title: step === 'plan' ? '내 시간 정하기' : '바뀐 점', icon: path.join(__dirname, 'assets/ui/app_icon.png'), show: false, webPreferences: webPrefs,
+  });
+  pinTop(newsWin);
+  newsWin.loadFile('news.html', { query: { step, from } });
+  newsWin.once('ready-to-show', () => newsWin && newsWin.show());
+  newsWin.on('closed', () => { newsWin = null; });
+}
+function showNewsOnce() {
+  if (!unseenNews()) return;
+  setTimeout(() => { if (!quitting && unseenNews()) createNews('news', config.newsSeen || ''); }, 2500); // 캐릭터와 할 일 창이 먼저 뜬 뒤에
+}
+
 function createTray() {
   if (tray) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets/ui/app_icon.png')).resize({ width: 16, height: 16 });
@@ -414,6 +460,7 @@ function startMain() {
   createTray();
   createPet();
   createTodo();
+  showNewsOnce();
 }
 
 if (process.platform === 'win32') app.setAppUserModelId('com.todoroom.app');
@@ -881,7 +928,7 @@ async function snapTest(outDir) {
 ipcMain.handle('config:get', () => config);
 ipcMain.handle('config:set', (_e, partial) => {
   if (partial && typeof partial === 'object') {
-    for (const k of ['uid', 'char', 'name', 'color', 'pinned', 'sound', 'hide', 'mood', 'font', 'fontSize', 'shortcuts', 'lastReport', 'pomo', 'pomoState', 'seenGiftMonth', 'autoStart', 'monitor', 'dnd', 'gpu', 'freeze', 'petSnow']) if (k in partial) config[k] = partial[k];
+    for (const k of ['uid', 'char', 'name', 'color', 'pinned', 'sound', 'hide', 'mood', 'font', 'fontSize', 'shortcuts', 'lastReport', 'pomo', 'pomoState', 'seenGiftMonth', 'autoStart', 'monitor', 'dnd', 'gpu', 'freeze', 'petSnow', 'alertsOff']) if (k in partial) config[k] = partial[k];
     saveConfig(); broadcastConfig();
     if ('hide' in partial || 'dnd' in partial || 'freeze' in partial) refreshTrayMenu();
     if ('freeze' in partial) logLine('app', `그대로 멈춰라 ${partial.freeze ? '켬' : '끔'} (할 일 창)`);
@@ -924,6 +971,12 @@ ipcMain.on('setup:cancel', () => {
   if (!config.char) { quitting = true; app.quit(); }
 });
 ipcMain.on('pomo:cmd', (_e, cmd) => sendPet('pomo:cmd', cmd));
+ipcMain.on('together:open', (_e, t) => createTogether(t && typeof t.owner === 'string' && typeof t.id === 'string' ? { owner: t.owner, id: t.id } : null));
+ipcMain.on('together:min', () => { if (togetherWin) togetherWin.minimize(); });
+ipcMain.on('together:close', () => { if (togetherWin) togetherWin.close(); });
+ipcMain.on('news:open', (_e, step) => createNews(step === 'plan' ? 'plan' : 'news'));
+ipcMain.on('news:seen', () => { config.newsSeen = app.getVersion(); saveConfig(); broadcastConfig(); });
+ipcMain.on('news:close', () => { if (newsWin) newsWin.close(); });
 ipcMain.on('report:open', (_e, auto) => createReport(!!auto));
 ipcMain.on('quiz:open', (_e, reason) => createQuiz(typeof reason === 'string' ? reason.slice(0, 60) : ''));
 ipcMain.on('report:close', () => { if (reportWin) reportWin.close(); });

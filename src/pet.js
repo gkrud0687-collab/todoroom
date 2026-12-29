@@ -11,6 +11,7 @@ const FOOT = Math.round(483 * K); // feet line inside a 512px frame
 const CHAR_SCALE = { black_cat: 0.85 };
 // seasonal accessory (12월 소품): shown while standing, walking, sitting, at the laptop or dozing; follows the head per frame
 import ACC from './acc.json';
+import { startAlerts } from './alerts.js';
 import { petSnowOn, snowBox, SEASON } from './season.js';
 // '그대로 멈춰라': on this screen every character just stands where it is (still reacts to pranks, clicks…)
 let frozen = false;
@@ -1329,7 +1330,16 @@ async function main() {
     }
     for (const id of [...cards.keys()]) if (!mailAll[id]) removeCard(id);
   };
-  onValue(ref(db, `mail/${uid}`), (snap) => { mailAll = snap.val() || {}; readWatchedQuiz(); syncCards(); }, () => {});
+  // 팍팍 알림 (할 일 적기, 도장, 밀린 일…). 캐릭터를 숨겨도 뜬다
+  const alerts = startAlerts({
+    uid, me: myInfo, stage, play, setIgnore,
+    blocked: () => yielded || myDndOn() || !!(pomo && pomo.mode === 'focus') || !!me.away,
+    off: () => !!config.alertsOff,
+    newsSeen: () => !!config.newsSeen,
+    bubbleHost: () => (!me.hidden && me.node.isConnected && !askBox && me.headX > 135 && me.headX < W - 135 && me.headY > 190 ? me.node : null),
+  });
+  window.__todoroomDebug.alerts = alerts;
+  onValue(ref(db, `mail/${uid}`), (snap) => { mailAll = snap.val() || {}; readWatchedQuiz(); syncCards(); alerts.setMail(mailAll); }, () => {});
 
   // 그림 맞추기: a friend's new drawing quiz becomes a small card; when it ends everyone gets a toast
   let quizSeen = null; let quizTimer = null; const quizOpened = new Set();

@@ -39,10 +39,10 @@ export function startOfToday() {
 
 // todos object -> today's list sorted by createdAt
 export function todaysTodos(obj) {
-  const s = startOfToday();
+  const s = startOfToday(); const e = new Date(s); e.setDate(e.getDate() + 1); // 내일로 옮긴 것은 내일
   return Object.entries(obj || {})
     .map(([id, t]) => ({ id, ...t }))
-    .filter((t) => t && typeof t.text === 'string' && Number(t.createdAt) >= s)
+    .filter((t) => t && typeof t.text === 'string' && Number(t.createdAt) >= s && Number(t.createdAt) < e.getTime())
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(0, MAX_TODOS);
 }

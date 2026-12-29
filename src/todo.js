@@ -1,10 +1,12 @@
-import { ref, onValue, push, update, remove, set, serverTimestamp, runTransaction } from 'firebase/database';
+import { ref, onValue, get, push, update, remove, set, serverTimestamp, runTransaction } from 'firebase/database';
 import { EmailAuthProvider, linkWithCredential, updatePassword } from 'firebase/auth';
 import { db, auth, loginEmail, ensureUser, manifest, MEMO_COLORS, MAX_TODOS, MAX_TEXT, todaysTodos, el } from './fb.js';
 import { play, setSoundSettings, getSoundSettings } from './sound.js';
 import { sendEvent, sendMail, MOOD_MAX, MEGA_MAX, MEGA_COOLDOWN, THROW_COOLDOWN, REWARD, giftById, monthKey, pomoSettings, MAIL_KEEP, NOTE_MAX, NOTE_COOLDOWN, TRASH_KEEP_MS, dndActive, dndUntilText, PRANKS, NICK_MAX, sendPrank } from './events.js';
 import { fmtDuration, elapsedOf, RETENTION_MS, RETENTION_DAYS, DAY_MS, dayKey } from './time.js';
 import { applyTodoSeason, SEASON } from './season.js';
+import { setMust } from './together-db.js';
+import { cleanPlan, keepOld } from './together.js';
 
 const $ = (s) => document.querySelector(s);
 const msg = (t) => { $('#msg').textContent = t || ''; };
@@ -120,7 +122,10 @@ function rowFor(item, idx) {
   input.addEventListener('blur', () => { commit(item, input.value).then((added) => { if (!has && added) input.value = ''; }); });
   const tm = el('span', { class: 'tm' + (running ? ' run' : ''), title: '걸린 시간' });
   if (has) { tm.dataset.id = item.id; const ms = elapsedOf(item); tm.textContent = ms > 0 || running ? fmtDuration(ms) : ''; }
-  const parts = [cb, input, tm];
+  // ★ 오늘 꼭 할 것 (하루에 하나): 이걸 정하고 전부 끝내야 도장
+  const star = has && (item.must || !item.done) ? el('button', { class: 'star' + (item.must ? ' on' : ''), title: item.must ? '오늘 꼭 할 것이에요 (누르면 취소)' : '오늘 꼭 할 것으로 정하기', text: item.must ? '★' : '☆' }) : null;
+  if (star) { star.addEventListener('mousedown', (e) => e.preventDefault()); star.addEventListener('click', () => setMust(uid, allTodos, item.id).catch(fail)); }
+  const parts = [cb, ...(star ? [star] : []), input, tm];
   const ps = pomoState();
   const mine = has && ps && ps.todoId === item.id;
   const pomoOn = mine && ['focus', 'break', 'paused'].includes(ps.mode);
@@ -465,6 +470,7 @@ function syncPanel() {
   const h = { mine: false, all: false, ...(config.hide || {}) };
   $('#hMine').checked = !!h.mine; $('#hAll').checked = !!h.all;
   $('#petSnowRow').style.display = SEASON === 'xmas' ? '' : 'none';
+  $('#alertsOn').checked = !config.alertsOff;
   $('#petSnow').checked = config.petSnow !== false;
   const s = getSoundSettings();
   $('#sOn').checked = s.on; $('#sFriend').checked = s.friend;
@@ -498,6 +504,8 @@ function buildPanel() {
   $('#hMine').addEventListener('change', saveHide);
   $('#hAll').addEventListener('change', saveHide);
   $('#petSnow').addEventListener('change', async () => { config = await window.api.setConfig({ petSnow: $('#petSnow').checked }); });
+  $('#alertsOn').addEventListener('change', async () => { config = await window.api.setConfig({ alertsOff: !$('#alertsOn').checked }); });
+  $('#planBtn').addEventListener('click', (e) => { e.preventDefault(); window.api.openNews('plan'); });
   $('#quit').addEventListener('click', () => window.api.quit());
   $('#autoStart').addEventListener('change', async () => { config = await window.api.setConfig({ autoStart: $('#autoStart').checked }); });
   $('#gpuOn').addEventListener('change', async () => { config = await window.api.setConfig({ gpu: $('#gpuOn').checked }); msg('프로그램을 다시 켜면 적용돼요'); setTimeout(() => msg(''), 3000); });
@@ -751,6 +759,8 @@ function mailText(m) {
     if (m.kind === 'water') return `💧 ${nm} 물풍선을 던졌어요`;
     return `${nm} ${pr ? pr.label : '장난'}을 쳤어요`;
   }
+  if (m.type === 'nudge') return `👉 ${who}이 콕! ${m.todoText ? `‘${m.todoText}’ 언제 해?` : '할 일 적어!'}`;
+  if (m.type === 'talk') return `💬 ${who}의 코멘트: ${m.text || ''}${m.todoText ? ` (‘${m.todoText}’)` : ''}`;
   if (m.type === 'cheer') return `🎉 ${who}의 축하: ${m.phrase || '축하해요!'}${m.todoText ? ` ('${m.todoText}')` : ''}`;
   return `${who}`;
 }
@@ -901,7 +911,9 @@ function daysSince(key) {
 async function quietCleanup() {
   if (!uid) return;
   const cutoff = Date.now() - RETENTION_MS;
-  const expired = Object.entries(allTodos).filter(([, t]) => t && typeof t.text === 'string' && Number(t.createdAt) < cutoff);
+  let plan = null; // 아직 밀려 있는 일은 15일이 지나도 남겨 둔다
+  try { plan = cleanPlan((await get(ref(db, `together/plans/${uid}`))).val()); } catch {}
+  const expired = Object.entries(allTodos).filter(([, t]) => t && typeof t.text === 'string' && Number(t.createdAt) < cutoff && !keepOld(t, plan));
   if (!expired.length) return;
   const patch = {};
   for (const [id, t] of expired) {
@@ -942,6 +954,7 @@ async function main() {
   $('#min').addEventListener('click', () => { play('close'); window.api.minimizeTodo(); });
   $('#close').addEventListener('click', () => { play('close'); window.api.hideTodo(); });
   $('#reportBtn').addEventListener('click', () => window.api.openReport(false));
+  $('#togetherBtn').addEventListener('click', () => window.api.openTogether());
   $('#quizBtn').addEventListener('click', () => window.api.openQuiz());
   $('#freezeBtn').addEventListener('click', async () => { config = await window.api.setConfig({ freeze: !config.freeze }); renderFreeze(); });
   renderFreeze();

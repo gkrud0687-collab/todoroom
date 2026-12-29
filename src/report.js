@@ -1,5 +1,6 @@
 import { ref, get, update } from 'firebase/database';
 import { db, ensureUser, manifest, el } from './fb.js';
+import { cleanPlan, keepOld } from './together.js';
 import { applyWideSeason } from './season.js';
 applyWideSeason();
 import { elapsedOf, fmtHours, dayKey, DAY_MS, RETENTION_MS, RETENTION_DAYS } from './time.js';
@@ -13,6 +14,7 @@ const md = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}월 ${d.
 
 function stat(v, k) { return el('div', { class: 'stat' }, el('div', { class: 'v', text: v }), el('div', { class: 'k', text: k })); }
 
+let plan = null; // 아직 밀려 있는 일은 정리하지 않는다
 function render(todos, users) {
   const list = Object.entries(todos || {}).map(([id, t]) => ({ id, ...t })).filter((t) => t && typeof t.text === 'string' && Number(t.createdAt) > 0);
   const now = Date.now();
@@ -68,7 +70,7 @@ function render(todos, users) {
 
   // what will be cleaned up
   const cutoff = now - RETENTION_MS;
-  expiredIds = list.filter((t) => Number(t.createdAt) < cutoff).map((t) => t.id);
+  expiredIds = list.filter((t) => Number(t.createdAt) < cutoff && !keepOld(t, plan)).map((t) => t.id);
   allById = Object.fromEntries(list.map((t) => [t.id, t]));
   $('#note').textContent = expiredIds.length
     ? `적은 지 ${RETENTION_DAYS}일이 지난 할 일 ${expiredIds.length}개는 이 창을 닫으면 정리돼요.`
@@ -106,6 +108,7 @@ async function main() {
   try {
     const user = await ensureUser(); uid = user.uid;
     const [t, u] = await Promise.all([get(ref(db, `todos/${uid}`)), get(ref(db, 'users'))]);
+    try { plan = cleanPlan((await get(ref(db, `together/plans/${uid}`))).val()); } catch {}
     render(t.val(), u.val() || {});
   } catch (e) { console.error(e); $('#period').textContent = '불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; }
 }
