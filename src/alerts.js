@@ -1,8 +1,8 @@
 // 팍팍 알림: 캐릭터 창에서 돈다. 캐릭터를 숨겨도 뜬다. (언제 무엇을 띄울지는 together.js 의 dueAlerts 가 정함)
 //   내 캐릭터가 보이면 짧은 알림은 말풍선, 숨겼거나 회사 모드면 오른쪽 위 카드
-import { update, ref } from 'firebase/database';
+import { onValue, update, ref } from 'firebase/database';
 import { db, el, manifest } from './fb.js';
-import { dueAlerts, stateOf, dayResult, prevWorkday, startOfDay, fmtMin, pastName, dayItems, LATE_STEPS } from './together.js';
+import { dueAlerts, allStamped, stateOf, dayResult, prevWorkday, startOfDay, fmtMin, pastName, dayItems, LATE_STEPS } from './together.js';
 import { dayKey } from './time.js';
 import * as D from './together-db.js';
 
@@ -14,7 +14,7 @@ const SNOOZE = 30 * 60000;
 // ctx: { uid, me, stage, play, setIgnore, blocked(), off(), bubbleHost(), newsOpen() }
 export function startAlerts(ctx) {
   const { uid } = ctx;
-  let store = null, mail = {}, side = null, bubble = null, started = false;
+  let store = null, books = [], mail = {}, side = null, bubble = null, started = false;
   const shown = new Map();   // key -> { box, a }
   const mailShown = new Set(), daySaved = {};
   let fired = load(FIRED, {}); // key -> { t: 띄운 때, z?: 이때 다시 }
@@ -102,6 +102,11 @@ export function startAlerts(ctx) {
         box.addEventListener('click', () => close(a.key)); ctx.stage.append(box);
         shown.set(a.key, { box, a, t: setTimeout(() => close(a.key), all ? 60000 : 5000) }); sound(all ? 'tada' : 'complete'); break;
       }
+      case 'book': {
+        const mine = a.id === uid, t = `‘${a.title}’`;
+        const text = { soon: `${t}\n내일까지 다 읽기로 했어`, today: `${t}\n오늘까지 다 읽기로 했어!`, late: `${mine ? '' : `${a.name} `}${t}\n`, done: `${a.name} ${t}\n다 읽었대!` }[a.what];
+        put(a, [line([a.id], text, a.what === 'late' ? '목표일까지 못 읽었어' : ''), btns(open(a, '독서 기록', { tab: 'log' }), ok(a, '닫기'))]); sound(a.what === 'done' ? 'complete' : 'open', !mine); break;
+      }
       case 'plan': put(a, [line([uid], '몇 시부터 몇 시까지 쓰는지\n알려 주면 알림이 시작돼'), btns(btn('정하기', () => { window.api.openNews('plan'); close(a.key); }), ok(a, '나중에'))]); break;
       default: break;
     }
@@ -116,6 +121,7 @@ export function startAlerts(ctx) {
       else if (a.kind === 'must' && mine.must) close(key);
       else if (a.kind === 'empty' && a.ids.every((id) => dayItems(store.todos[id], now()).length)) close(key);
       else if ((a.kind === 'wrap' || a.kind === 'night2') && mine.n === mine.done) close(key);
+      else if (a.kind === 'book' && a.what !== 'done') { const b = books.find((v) => a.key.startsWith(`b:${v.id}:`)); if (!b || b.done) close(key); }
       else if (a.kind === 'late') { const t = (store.todos[a.top.id] || {})[a.top.todo]; if (!t || t.done || t.quit || startOfDay(Number(t.createdAt)) >= startOfDay(now())) close(key); }
       else if (a.day0 && a.day0 !== today && a.kind !== 'talk') close(key);
       else if (st === 'rest' && ['morning', 'again', 'empty', 'must', 'late'].includes(a.kind)) close(key);
@@ -124,10 +130,11 @@ export function startAlerts(ctx) {
   function mails(ready) {
     const p = plan(), st = stateOf(p, now());
     for (const [id, m] of Object.entries(mail)) {
-      if (!m || m.read || m.from === uid || mailShown.has(id) || (m.type !== 'nudge' && m.type !== 'talk')) continue;
+      if (!m || m.read || m.from === uid || mailShown.has(id) || !['nudge', 'talk', 'party'].includes(m.type)) continue;
       if (!ready || !p || (m.type === 'nudge' && st !== 'on') || (office() && st !== 'on')) continue; // 퇴근했으면 다음에 켤 때
       mailShown.add(id); update(ref(db, `mail/${uid}/${id}`), { read: true }).catch(() => {});
       const who = m.name || '친구', a = { key: 'mail:' + id, kind: m.type, what: m.todoText || '', day0: dayKey(now()) };
+      if (m.type === 'party') { put(a, [line([m.from], `${who}, 축하 칠판에 썼어!\n‘${m.text || ''}’`), btns(open(a, '칠판 보기', { tab: 'board' }), ok(a, '닫기'))]); sound('tada', true); continue; }
       if (m.type === 'talk') { put(a, [line([m.from], `${who}: ${String(m.text || '').slice(0, 80)}`), office() ? null : el('div', { class: 'as1', text: `‘${m.todoText || ''}’에 남긴 코멘트` }), btns(open(a), ok(a, '닫기'))].filter(Boolean)); sound('open', true); continue; }
       const wrote = dayResult(store.todos[uid], p, now()).n > 0;
       if (!m.todoText && wrote) continue;
@@ -139,7 +146,7 @@ export function startAlerts(ctx) {
     const p = plan();
     for (const ts of [now(), prevWorkday(p, now())]) {
       if (startOfDay(ts) < startOfDay(p.since)) continue;
-      const r = dayResult(store.todos[uid], p, ts), v = `${r.n}/${r.done}/${r.stamp}`, k = dayKey(ts);
+      const all = allStamped(store.users, store.plans, store.todos, ts), r = { ...dayResult(store.todos[uid], p, ts), all }, v = `${r.n}/${r.done}/${r.stamp}/${all}`, k = dayKey(ts);
       if ((r.n || daySaved[k]) && daySaved[k] !== v) { daySaved[k] = v; D.saveDay(uid, ts, r).catch(() => {}); }
     }
   }
@@ -157,7 +164,7 @@ export function startAlerts(ctx) {
     if (blocked) return; // 방해 금지·집중·자리 비움·다른 컴퓨터: 표시하지 않고 두면, 끝난 뒤에 한 번 뜬다
     mails(true);
     let z = false; for (const [k, v] of Object.entries(fired)) if (v.z && v.z <= now()) { delete fired[k]; z = true; } if (z) save(FIRED, fired);
-    const { show: list, skip } = dueAlerts({ now: now(), uid, users: store.users, plans: store.plans, todos: store.todos, online: store.online, fired: new Set(Object.keys(fired)), nudge: load(NUDGE, null) });
+    const { show: list, skip } = dueAlerts({ now: now(), uid, users: store.users, plans: store.plans, todos: store.todos, online: store.online, books, fired: new Set(Object.keys(fired)), nudge: load(NUDGE, null) });
     if (skip.length) mark(skip);
     for (const a of list) { mark([a.key, ...(a.keys || []), ...(a.kind === 'late' ? lowerSteps(a.keys) : [])]); show({ ...a, day0: dayKey(now()) }); }
   }
@@ -165,6 +172,7 @@ export function startAlerts(ctx) {
   const lowerSteps = (keys) => keys.flatMap((k) => { const i = k.lastIndexOf(':'), s = Number(k.slice(i + 1)); return LATE_STEPS.filter((x) => x < s).map((x) => k.slice(0, i + 1) + x); });
   let q = 0; const soon = () => { clearTimeout(q); q = setTimeout(tick, 400); };
   store = D.watchTogether((s) => { store = s; soon(); });
+  onValue(ref(db, 'together/books'), (s) => { books = Object.entries(s.val() || {}).filter(([, b]) => b && b.uid && b.goal).map(([id, b]) => ({ id, ...b })); soon(); }, () => {});
   setTimeout(() => { started = true; soon(); D.cleanTalk(uid).catch(() => {}); }, 60000);
   setInterval(tick, 20000);
   return { setMail(m) { mail = m; soon(); }, tick, soon, debug: { show, shown, close, get store() { return store; }, set started(v) { started = v; }, clear() { fired = {}; save(FIRED, fired); save(NUDGE, null); } } };

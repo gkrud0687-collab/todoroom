@@ -1,13 +1,48 @@
 [
   {
-    "version": "0.12.0",
+    "version": "0.13.0",
     "title": "함께 보기가 생겼어요!",
     "items": [
-      { "icon": "assets/ui/btn_together.png", "head": "책 버튼 = 함께 보기", "text": "할 일 창 맨 위의 책을 누르면 넷의 할 일이 한눈에!" },
-      { "icon": "assets/ui/stamp.png", "head": "다 하면 참 잘했어요 도장", "text": "★로 ‘오늘 꼭’ 하나를 고르고, 적은 걸 다 끝내면 쾅!" },
-      { "icon": "assets/ui/checkbox_empty.png", "head": "밀린 일이 남아 있어요", "text": "며칠째인지 보여요. 날짜를 옮기거나 그만둘 수 있어요." },
-      { "icon": "assets/ui/btn_note.png", "head": "할 일에 코멘트", "text": "친구 할 일을 누르고 한마디 남겨 보세요." },
-      { "icon": "assets/props/poke_finger.png", "head": "안 적으면 다 같이 알아요", "text": "시작하고 1시간이 지나면 친구들에게 알림이 가요." }
+      {
+        "icon": "assets/ui/btn_together.png",
+        "head": "책 버튼 = 함께 보기",
+        "text": "할 일 창 맨 위의 책을 누르면 넷의 할 일이 한눈에!"
+      },
+      {
+        "icon": "assets/ui/stamp.png",
+        "head": "다 하면 참 잘했어요 도장",
+        "text": "★로 ‘오늘 꼭’ 하나를 고르고, 적은 걸 다 끝내면 쾅!"
+      },
+      {
+        "icon": "assets/ui/checkbox_empty.png",
+        "head": "밀린 일이 남아 있어요",
+        "text": "며칠째인지 보여요. 날짜를 옮기거나 그만둘 수 있어요."
+      },
+      {
+        "icon": "assets/props/poke_finger.png",
+        "head": "안 적으면 다 같이 알아요",
+        "text": "시작하고 1시간이 지나면 친구들에게 알림이 가요."
+      },
+      {
+        "icon": "assets/ui/icon_calendar.png",
+        "head": "달력",
+        "text": "넷의 일정과 마감, 이번 달에 모은 도장이 보여요."
+      },
+      {
+        "icon": "assets/ui/icon_book.png",
+        "head": "운동·독서 기록",
+        "text": "책 목표일이 지나면 친구들도 알게 돼요."
+      },
+      {
+        "icon": "assets/ui/icon_board.png",
+        "head": "축하 칠판",
+        "text": "축하할 일을 쓰고, 분필로 낙서도 해요."
+      },
+      {
+        "icon": "assets/ui/btn_note.png",
+        "head": "할 일에 코멘트",
+        "text": "친구 할 일을 누르고 한마디 남겨 보세요."
+      }
     ]
   }
 ]

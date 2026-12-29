@@ -102,3 +102,14 @@ test('오늘 꼭이 없으면 한 번 알려줌', () => {
 test('내 시간이 없으면 아무것도 안 뜸', () => {
   assert.deepEqual(T.dueAlerts({ now: at(4, 12), uid: 'c', users, plans: {}, todos: {}, fired: new Set() }).show, []);
 });
+test('책: 목표 하루 전은 본인만, 지나면 모두, 완독은 친구에게', () => {
+  const m = ['m:2027-01-05', 'n:2027-01-04', 'h:2027-01-05', 'f:2027-01-05'], t = { c: { a: td(5, 11, { must: true }) }, h: { a: td(5, 11) }, s: { a: td(5, 9) }, d: { a: td(5, 9) } };
+  const b = (x) => run(at(5, 13), t, m, { books: [{ id: 'b', title: '책', start: '2027-01-01', goal: '2027-01-06', ...x }] }).show.map((a) => a.what);
+  assert.deepEqual(b({ uid: 'c' }), ['soon']); assert.deepEqual(b({ uid: 'h' }), []);
+  assert.deepEqual(b({ uid: 'h', goal: '2027-01-04' }), ['late']); assert.deepEqual(b({ uid: 'h', goal: '2026-12-20' }), []);
+  assert.deepEqual(b({ uid: 'h', done: '2027-01-05', doneAt: at(5, 12) }), ['done']); assert.deepEqual(b({ uid: 'c', done: '2027-01-05', doneAt: at(5, 12) }), []);
+});
+test('이번 주 운동한 날 수', () => {
+  const l = [{ uid: 'c', date: '2027-01-03' }, { uid: 'c', date: '2027-01-05' }, { uid: 'c', date: '2027-01-05' }, { uid: 'c', date: '2027-01-02' }, { uid: 'h', date: '2027-01-05' }];
+  assert.equal(T.weekCount(l, 'c', at(6, 12)), 2);
+});

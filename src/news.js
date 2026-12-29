@@ -15,11 +15,12 @@ function showNews() {
   const list = news.filter((n) => num(n.version) > from); const shown = list.length ? list : news.slice(0, 1);
   const box = $('#box'); box.textContent = '';
   const rows = el('div', { class: 'list' });
-  for (const n of shown) for (const it of n.items) rows.append(el('div', { class: 'r' }, el('img', { src: it.icon, alt: '' }), el('div', {}, el('b', { text: it.head }), el('span', { text: it.text }))));
+  const items = shown.flatMap((n) => n.items), PER = 4, pages = Math.ceil(items.length / PER); let page = 0;
+  const fill = () => { rows.textContent = ''; for (const it of items.slice(page * PER, page * PER + PER)) rows.append(el('div', { class: 'r' }, el('img', { src: it.icon, alt: '' }), el('div', {}, el('b', { text: it.head }), el('span', { text: it.text })))); $('.foot .pg').textContent = pages > 1 ? `${page + 1} / ${pages}` : ''; go.textContent = page < pages - 1 || !(old || denied) ? '다음' : '알겠어요'; };
   const go = el('button', { class: 'go', text: '다음' }); go.disabled = true;
-  box.append(el('h1', { text: shown[0].title }), rows, el('div', { class: 'foot' }, el('span', { class: 'm' }), go));
-  ready.then(() => { go.disabled = false; if (old || denied) go.textContent = '알겠어요'; });
-  go.addEventListener('click', () => { window.api.newsSeen(); if (old || denied) window.api.newsClose(); else showPlan(); });
+  box.append(el('h1', { text: shown[0].title }), rows, el('div', { class: 'foot' }, el('span', { class: 'pg' }), go));
+  fill(); ready.then(() => { go.disabled = false; fill(); });
+  go.addEventListener('click', () => { if (page < pages - 1) { page++; fill(); return; } window.api.newsSeen(); if (old || denied) window.api.newsClose(); else showPlan(); });
 }
 function showPlan() {
   $('#title').textContent = '내 시간 정하기';

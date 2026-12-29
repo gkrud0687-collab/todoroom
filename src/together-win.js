@@ -5,6 +5,7 @@ import { play, setSoundSettings } from './sound.js';
 import { fmtMin, pastName, stateOf, worksOn, addDays, dayItems, dayResult, lateItems, quitItems, allStamped, membersOn, deadlineOf, prevWorkday, WHY } from './together.js';
 import { dayKey } from './time.js';
 import * as D from './together-db.js';
+import { initPages } from './pages.js';
 
 const $ = (s) => document.querySelector(s);
 const BG = { black_cat: '#eae1f4', hamster: '#f9e4ec', squirrel: '#e0efe0', chick: '#fff4ba' };
@@ -135,7 +136,7 @@ function renderTalk() {
 const ids = () => Object.keys(store.users).sort((a, b) => (b === uid) - (a === uid) || CHARS.indexOf(store.users[a].char) - CHARS.indexOf(store.users[b].char)).slice(0, 4);
 function renderTop() {
   const now = Date.now(), d = new Date(now), p = store.plans[uid];
-  $('#day').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.toLocaleDateString('ko-KR', { weekday: 'long' })}`;
+  $('#day').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${d.toLocaleDateString('ko-KR', { weekday: 'short' })})`;
   let text = '';
   if (store.denied) text = '코멘트와 알림은 Firebase 규칙을 바꾼 뒤에 쓸 수 있어요';
   else if (!p) text = '‘내 시간 정하기’를 하면 알림과 도장이 시작돼요';
@@ -167,16 +168,18 @@ function draw() {
   for (const id of ids()) box.append(column(id));
   const add = $('.add'); if (add && typing.v) add.value = typing.v;
   if (add && typing.focus) { add.focus(); if (typing.v) add.setSelectionRange(typing.s, typing.s); }
-  renderLate(); renderTalk();
+  renderLate(); renderTalk(); pages.draw();
 }
 let composing = false;
 document.addEventListener('compositionstart', () => { composing = true; });
 document.addEventListener('compositionend', () => { composing = false; });
 
+let pages = null;
 async function main() {
+  pages = initPages({ uid: () => uid, me, store: () => store, ids, face, name, say, fail, play, quiet });
   config = await window.api.getConfig(); setSoundSettings(config.sound);
   window.api.onConfigChanged((c) => { config = c; setSoundSettings(c.sound); });
-  window.api.onTogetherPick((t) => { sel = t; const x = store && store.todos[t.owner] && store.todos[t.owner][t.id]; if (x && lateItems({ a: x }, store.plans[t.owner], Date.now()).some((i) => i.old)) tab = 'old'; render(); });
+  window.api.onTogetherPick((t) => { if (t.tab) { pages.show(t.tab); return; } pages.show('today'); sel = t; const x = store && store.todos[t.owner] && store.todos[t.owner][t.id]; if (x && lateItems({ a: x }, store.plans[t.owner], Date.now()).some((i) => i.old)) tab = 'old'; render(); });
   $('#min').addEventListener('click', () => window.api.togetherMin());
   $('#close').addEventListener('click', () => window.api.togetherClose());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) window.api.togetherClose(); });
@@ -191,8 +194,9 @@ async function main() {
   $('#talkIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   try { uid = (await ensureUser()).uid; } catch (e) { $('#say').textContent = '연결하지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
   store = D.watchTogether((s) => { store = s; render(); });
+  pages.start();
   let day = dayKey(Date.now());
   setInterval(() => { const k = dayKey(Date.now()); if (k !== day) { day = k; stamped.clear(); } render(); }, 30000);
 }
 main();
-window.__together = { get store() { return store; }, draw };
+window.__together = { get pages() { return pages; }, get store() { return store; }, draw };

@@ -107,7 +107,7 @@ export async function cheerLast(me, owner, todos, phrase) {
   sendMail(me, [owner], { type: 'cheer', phrase, todoText: String(t.text).slice(0, 60) }).catch(() => {});
 }
 // 나중에 달력에 도장을 모으려고 날마다 결과를 남겨 둔다 (할 일은 15일 뒤에 지워지므로)
-export const saveDay = (uid, ts, r) => set(ref(db, `together/days/${dayKey(ts)}/${uid}`), { n: r.n, done: r.done, stamp: !!r.stamp });
+export const saveDay = (uid, ts, r) => set(ref(db, `together/days/${dayKey(ts)}/${uid}`), { n: r.n, done: r.done, stamp: !!r.stamp, ...(r.all ? { all: true } : {}) });
 // 지워진 할 일에 달려 있던 코멘트 치우기 (내 것만, 이틀 지난 것)
 export async function cleanTalk(uid, now = Date.now()) {
   const [talk, todos] = await Promise.all([get(ref(db, `together/talk/${uid}`)), get(ref(db, `todos/${uid}`))]);

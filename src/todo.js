@@ -760,6 +760,7 @@ function mailText(m) {
     return `${nm} ${pr ? pr.label : '장난'}을 쳤어요`;
   }
   if (m.type === 'nudge') return `👉 ${who}이 콕! ${m.todoText ? `‘${m.todoText}’ 언제 해?` : '할 일 적어!'}`;
+  if (m.type === 'party') return `🎉 ${who}이 칠판에 썼어요: ${m.text || ''}`;
   if (m.type === 'talk') return `💬 ${who}의 코멘트: ${m.text || ''}${m.todoText ? ` (‘${m.todoText}’)` : ''}`;
   if (m.type === 'cheer') return `🎉 ${who}의 축하: ${m.phrase || '축하해요!'}${m.todoText ? ` ('${m.todoText}')` : ''}`;
   return `${who}`;

@@ -971,7 +971,7 @@ ipcMain.on('setup:cancel', () => {
   if (!config.char) { quitting = true; app.quit(); }
 });
 ipcMain.on('pomo:cmd', (_e, cmd) => sendPet('pomo:cmd', cmd));
-ipcMain.on('together:open', (_e, t) => createTogether(t && typeof t.owner === 'string' && typeof t.id === 'string' ? { owner: t.owner, id: t.id } : null));
+ipcMain.on('together:open', (_e, t) => createTogether(t && typeof t.owner === 'string' && typeof t.id === 'string' ? { owner: t.owner, id: t.id } : t && ['cal', 'log', 'board'].includes(t.tab) ? { tab: t.tab } : null));
 ipcMain.on('together:min', () => { if (togetherWin) togetherWin.minimize(); });
 ipcMain.on('together:close', () => { if (togetherWin) togetherWin.close(); });
 ipcMain.on('news:open', (_e, step) => createNews(step === 'plan' ? 'plan' : 'news'));

@@ -175,6 +175,44 @@
             ".validate": "newData.hasChildren(['n', 'done', 'stamp']) && newData.child('n').isNumber() && newData.child('done').isNumber() && newData.child('stamp').isBoolean()"
           }
         }
+      },
+      "cal": {
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['uid', 'date', 'text', 'ts']) && newData.child('date').isString() && newData.child('date').val().length === 10 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 30"
+        }
+      },
+      "sport": {
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['uid', 'date', 'text', 'ts']) && newData.child('date').isString() && newData.child('date').val().length === 10 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 20"
+        }
+      },
+      "books": {
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['uid', 'title', 'start', 'goal', 'ts']) && newData.child('start').isString() && newData.child('start').val().length === 10 && newData.child('goal').isString() && newData.child('goal').val().length === 10 && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 40"
+        }
+      },
+      "board": {
+        "notes": {
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+            ".validate": "newData.hasChildren(['uid', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 14",
+            "rs": {
+              "$rid": {
+                ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+                ".validate": "newData.hasChildren(['uid', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 14"
+              }
+            }
+          }
+        },
+        "strokes": {
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+            ".validate": "newData.hasChildren(['uid', 'c', 'd', 'ts']) && newData.child('c').isNumber() && newData.child('d').isString() && newData.child('d').val().length >= 1 && newData.child('d').val().length <= 3000"
+          }
+        }
       }
     }
   }

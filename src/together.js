@@ -92,6 +92,18 @@ export function movePatch(t, plus, now) {
   return { createdAt: plus ? addDays(now, plus) + 60000 : now, firstAt: Number(t.firstAt) || from, [`moved/${dayKey(from)}`]: true, runningSince: null, must: null };
 }
 
+// ---------- 책·운동 ----------
+const dayTs = (k) => { const [y, m, d] = String(k).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+export function bookState(b, now) {
+  if (b.done) return { k: 'done', t: '완독!' };
+  const left = daysBetween(now, dayTs(b.goal));
+  return left < 0 ? { k: 'late', t: `${-left}일 지남`, left } : { k: 'read', t: left ? `${left}일 남음` : '오늘까지', left };
+}
+export function weekCount(list, uid, now) { // 이번 주(일요일부터) 운동한 날 수
+  const from = dayKey(addDays(now, -new Date(now).getDay()));
+  return new Set(list.filter((r) => r.uid === uid && r.date >= from && r.date <= dayKey(now)).map((r) => r.date)).size;
+}
+
 // ---------- 알림 ----------
 export const LATE_STEPS = [30, 21, 14, 7, 3];
 const FRESH = 30 * 60000;
@@ -163,6 +175,15 @@ export function dueAlerts(c) {
       const k = `o:${id}:${t.id}:${step}`; if (!fired.has(k)) hits.push({ k, id, name: name(id), text: t.text, days: t.days, todo: t.id });
     }
     if (hits.length) { hits.sort((a, b) => b.days - a.days); show.push({ key: hits[0].k, keys: hits.map((h) => h.k), kind: 'late', top: hits[0], more: hits.length - 1 }); }
+  }
+  // 책: 목표일 하루 전·당일은 본인에게, 지나면 모두에게, 다 읽으면 친구들에게 (한 번에 하나씩)
+  for (const b of c.books || []) {
+    if (!users[b.uid]) continue;
+    const s = bookState(b, now), own = b.uid === uid, base = { kind: 'book', id: b.uid, name: name(b.uid), title: String(b.title || '') };
+    const put = (key, what) => { if (!fired.has(key) && !show.some((a) => a.kind === 'book')) show.push({ ...base, key, what }); };
+    if (s.k === 'done') { if (!own && now - Number(b.doneAt || 0) < 86400000) put(`b:${b.id}:done:${b.doneAt}`, 'done'); }
+    else if (s.k === 'late') { if (s.left >= -3) put(`b:${b.id}:late:${b.goal}`, 'late'); }
+    else if (own && s.left <= 1) put(`b:${b.id}:${s.left}:${b.goal}`, s.left ? 'soon' : 'today');
   }
   // 찔렸는데 아직도 안 적음: 30분마다, 하루 3번까지
   const g = c.nudge;
