@@ -12,7 +12,7 @@
   .title{position:absolute;left:62px;top:24px;font-size:14px;font-weight:700;color:#4b3c8c;pointer-events:none}
   .close{position:absolute;right:28px;top:20px;width:28px;height:28px;border:0;padding:0;background:none;-webkit-app-region:no-drag}
   .close img{width:100%;height:100%}
-  .content{position:absolute;left:36px;top:70px;width:428px;height:298px;display:flex;flex-direction:column}
+  .content{position:absolute;left:36px;top:76px;width:428px;height:292px;display:flex;flex-direction:column}
   h1{margin:0 0 6px;font-size:18px;font-weight:800}
   .list{flex:1;min-height:0;overflow-y:auto}
   .list::-webkit-scrollbar{width:7px}.list::-webkit-scrollbar-thumb{background:#d9cff2;border-radius:4px}
@@ -25,6 +25,25 @@
   .go{height:38px;padding:0 18px;border:0;border-radius:12px;background:#6b56bd;color:#fff;font-size:14px;font-weight:700}
   .go:hover{background:#5b47ab}.go:disabled{background:#b9afdc;cursor:default}
   .q{font-size:14px;font-weight:700;margin:8px 0 5px}
+  /* 내 시간 정하기: 가운데로 모으고, 고르기 전에는 카드가 크게 */
+  .mid{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .mid h1{margin:0 0 14px;font-size:20px}
+  .mid .two{width:100%;gap:12px}
+  .mid .pk{text-align:center;overflow:hidden;padding:14px 8px 16px;display:flex;flex-direction:column;align-items:center}
+  .mid .pk img{height:136px;margin:-62px 0 4px}
+  .mid .pk b{font-size:16px;margin-bottom:5px}
+  .mid .pk span{display:block;font-size:13px;line-height:1.5}
+  .mid .h2{margin:26px 0 14px}
+  .mid .tm{justify-content:center;gap:9px;font-size:15px}
+  .mid .tm select{font-size:15px;height:40px}
+  .mid .dw{justify-content:center;gap:7px}
+  .mid .dw button{width:46px;height:42px;font-size:15px}
+  .go.back{background:#eee8fb;color:#4b3c8c}
+  .go.back:hover{background:#e0d6f8}
+  .m2{height:18px;text-align:center;font-size:12.5px;color:#a02a52}
+  .foot.c{justify-content:center;padding-right:0}
+  .foot.c .m{flex:none}
+  .foot.c .go{min-width:104px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .pk{border:2px solid #ddd3f3;border-radius:13px;background:#fff;padding:8px 10px;text-align:left}
   .pk b{display:block;font-size:14.5px}.pk span{font-size:12px;color:#5d5070}
