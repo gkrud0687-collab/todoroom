@@ -1312,6 +1312,11 @@ async function main() {
 
   // mailbox: unread megaphones become small cards (also the ones sent while I was away or offline)
   let mailAll = {};
+  const quizWatched = new Set(); // quizzes whose ending I saw on this screen: their mailbox copy needs no "new" mark
+  const readWatchedQuiz = () => {
+    for (const [id, m] of Object.entries(mailAll)) if (m && m.type === 'quiz' && !m.read && quizWatched.has(m.quizId)) update(ref(db, `mail/${uid}/${id}`), { read: true }).catch(() => {});
+  };
+  const sawQuizEnd = (id) => { const mine = pets.get(uid); if (yielded || (mine && mine.away) || myDndOn()) return; quizWatched.add(id); readWatchedQuiz(); };
   const syncCards = () => {
     if (yielded || myDndOn()) return;
     const focusing = pomo && pomo.mode === 'focus';
@@ -1324,12 +1329,12 @@ async function main() {
     }
     for (const id of [...cards.keys()]) if (!mailAll[id]) removeCard(id);
   };
-  onValue(ref(db, `mail/${uid}`), (snap) => { mailAll = snap.val() || {}; syncCards(); }, () => {});
+  onValue(ref(db, `mail/${uid}`), (snap) => { mailAll = snap.val() || {}; readWatchedQuiz(); syncCards(); }, () => {});
 
   // 그림 맞추기: a friend's new drawing quiz becomes a small card; when it ends everyone gets a toast
   let quizSeen = null; let quizTimer = null; const quizOpened = new Set();
   const archived = new Set(); // quiz ids already put into the mailboxes from this PC
-  const archive = (q) => { if (yielded || archived.has(q.id) || !myInfo) return; archived.add(q.id); saveQuizMail(myInfo, q).catch((e) => window.api.log('quiz', `보관 실패: ${e.message}`)); };
+  const archive = (q) => { if (yielded || archived.has(q.id) || !myInfo) return; archived.add(q.id); saveQuizMail(myInfo, q, Date.now() + serverOffset).catch((e) => window.api.log('quiz', `보관 실패: ${e.message}`)); };
   const openMine = (id) => { if (yielded || quizOpened.has(id)) return; quizOpened.add(id); window.api.openQuiz('mine'); };
   onValue(ref(db, 'quiz/current'), (snap) => {
     const q = snap.val();
@@ -1340,13 +1345,13 @@ async function main() {
     if (open) {
       if (q.from !== uid && !yielded && !myDndOn() && !cards.has('quiz:' + q.id) && !(quizPopBox && quizPopBox._id === q.id)) quizPop(q);
       quizSeen = q.id;
-      quizTimer = setTimeout(() => { removeCard('quiz:' + q.id); closeQuizPop(q.id); archive(q); if (q.from === uid) openMine(q.id); toast(`⏰ ${q.from === uid ? '내' : (q.name || '친구') + '의'} 그림 문제 시간이 끝났어요. 정답은 "${q.answer}"`); }, Number(q.endsAt) - t + 500);
+      quizTimer = setTimeout(() => { removeCard('quiz:' + q.id); closeQuizPop(q.id); archive(q); sawQuizEnd(q.id); if (q.from === uid) openMine(q.id); toast(`⏰ ${q.from === uid ? '내' : (q.name || '친구') + '의'} 그림 문제 시간이 끝났어요. 정답은 "${q.answer}"`); }, Number(q.endsAt) - t + 500);
       return;
     }
     removeCard('quiz:' + q.id); closeQuizPop(q.id);
     archive(q); // ended (answer / stopped / time over): keep it in everyone's mailbox
     if (quizSeen === q.id) { // only announce endings we saw happening
-      quizSeen = null;
+      quizSeen = null; sawQuizEnd(q.id);
       if (q.winner && q.from === uid) openMine(q.id); // my quiz was solved: show me the answers everyone wrote
       if (q.winner) toast(q.winner.uid === uid ? `🎉 정답! "${q.answer}"` : `🎉 ${q.winner.name} 정답! 정답은 "${q.answer}"`);
       else if (q.endedBy) toast(`${q.from === uid ? '내' : (q.name || '친구') + '의'} 그림 문제가 끝났어요. 정답은 "${q.answer}"`);

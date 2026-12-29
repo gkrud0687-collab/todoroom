@@ -68,20 +68,30 @@ export const IDLE_SECONDS = 180;
 // ---- mailbox ----
 export const MAIL_KEEP = 20;
 
-// 그림 맞추기: when a quiz ends, keep it in everyone's mailbox so it can be looked at later
-export async function saveQuizMail(me, q) {
+// 그림 맞추기: when a quiz ends, keep it in everyone's mailbox so it can be looked at later.
+// quiz/current stays there after the quiz ended, so every app start sees the old quiz again. prefs/{uid}/quizKept
+// remembers the last quiz I dealt with: without it, deleting the mail made the next start send it to everyone again.
+const QUIZ_FRESH_MS = 2 * 60 * 1000;
+export async function saveQuizMail(me, q, now = Date.now()) {
   if (!q || !q.id || !q.img) return;
   const key = `quiz_${q.id}`;
-  if ((await get(ref(db, `mail/${me.uid}/${key}`))).exists()) return; // already kept (by me or by a friend)
-  const [usersSnap, gSnap] = await Promise.all([get(ref(db, 'users')), get(ref(db, `quiz/guesses/${q.id}`)).catch(() => null)]);
+  const keptRef = ref(db, `prefs/${me.uid}/quizKept`);
+  if ((await get(keptRef)).val() === q.id) return; // dealt with before (maybe read and deleted since)
+  if ((await get(ref(db, `mail/${me.uid}/${key}`))).exists()) { await set(keptRef, q.id); return; } // a friend already kept it
+  const ended = Number(q.endedAt || q.endsAt) || now;
+  const fresh = now - ended < QUIZ_FRESH_MS; // an old quiz only goes into my own mailbox, never to friends again
+  const [usersSnap, gSnap] = await Promise.all([fresh ? get(ref(db, 'users')) : null, get(ref(db, `quiz/guesses/${q.id}`)).catch(() => null)]);
   const guesses = Object.values((gSnap && gSnap.val()) || {}).sort((a, b) => a.ts - b.ts).slice(-30)
     .map((g) => ({ name: String(g.name || '').slice(0, 12), text: String(g.text || '').slice(0, 20), ok: !!g.ok }));
   const payload = {
-    type: 'quiz', from: me.uid, name: String(me.name || ''), char: String(me.char || ''), ts: serverTimestamp(), read: false,
+    type: 'quiz', from: me.uid, name: String(me.name || ''), char: String(me.char || ''), ts: ended, read: false,
     quizId: q.id, img: q.img, answer: String(q.answer || ''), qname: String(q.name || ''), qchar: String(q.char || ''), qfrom: q.from || '',
     winner: q.winner ? String(q.winner.name || '') : '', ended: q.winner ? 'win' : q.endedBy ? 'stop' : 'time', guesses,
   };
-  await Promise.all(Object.keys(usersSnap.val() || {}).map((to) => set(ref(db, `mail/${to}/${key}`), to === me.uid ? { ...payload, read: true } : payload).catch(() => {})));
+  await set(ref(db, `mail/${me.uid}/${key}`), { ...payload, read: true });
+  await set(keptRef, q.id);
+  const others = Object.keys((usersSnap && usersSnap.val()) || {}).filter((to) => to !== me.uid);
+  await Promise.all(others.map((to) => set(ref(db, `mail/${to}/${key}`), payload).catch(() => {})));
 }
 export const NOTE_MAX = 100;          // private note length
 export const NOTE_COOLDOWN = 3000;
