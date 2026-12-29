@@ -26,4 +26,5 @@ export async function addNote(me, text, to) {
 }
 export const addReply = (uid, id, text) => add(`board/notes/${id}/rs`, { uid, text: text.slice(0, NOTE_LEN) });
 export const addStroke = (uid, c, d) => add('board/strokes', { uid, c, d });
+export const delStrokes = (list) => update(ref(db, 'together/board/strokes'), Object.fromEntries(list.map((s) => [s.id, null])));
 export const wipeMine = (uid, strokes, before = Infinity) => { const p = {}; for (const s of strokes) if (s.uid === uid && s.ts < before) p[s.id] = null; return Object.keys(p).length ? update(ref(db, 'together/board/strokes'), p) : null; };

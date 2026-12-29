@@ -94,6 +94,7 @@ export function initPages(c) {
   }
 
   // ---------- 축하 칠판 ----------
+  const ERASER = 4;
   let chalk = -1, target = '', page = 0, live = null; // live: 지금 긋는 중인 선
   const letters = (t) => { const ch = [...t], size = Math.min(104, Math.floor(650 / Math.max(5, ch.length))); return ch.map((k, i) => { const w = k === ' ' ? size * 0.28 : /[!?.~]/.test(k) ? size * 0.42 : size, col = LETTER[i % 6], g = `<text x="50" y="88"`;
     return `<svg viewBox="0 0 100 112" preserveAspectRatio="xMidYMid slice" style="width:${w}px;height:${size * 1.12}px;transform:translateY(${[0, 7, -5, 5, -4, 3][i % 6]}px) rotate(${[-6, 4, -3, 6, -5, 5][i % 6]}deg)"><g font-family="Jua" font-size="96" text-anchor="middle" stroke-linejoin="round">${g} fill="${col}" stroke="${col}" stroke-width="23">${esc(k)}</text>${g} fill="#1c2823" stroke="#1c2823" stroke-width="15">${esc(k)}</text>${g} fill="${col}">${esc(k)}</text></g></svg>`; }).join(''); };
@@ -116,17 +117,24 @@ export function initPages(c) {
     $('#ckDraw').style.pointerEvents = chalk < 0 ? 'none' : 'auto';
     $('#ckIn').placeholder = t ? `‘${t.text}’에 한마디 (${P.NOTE_LEN}자)` : `축하할 일 쓰기 (${P.NOTE_LEN}자)`; $('#ckGo').textContent = t ? '한마디' : '쓰기';
     $('#ckDel').style.display = t && t.uid === c.uid() ? '' : 'none';
-    $('#ckWipe').style.display = x.strokes.some((s) => s.uid === c.uid()) ? '' : 'none';
+    $('#ckWipe').disabled = !x.strokes.some((s) => s.uid === c.uid());
+    $('#ckDraw').classList.toggle('rub', chalk === ERASER);
     $('#ckOld').style.display = page < pages - 1 ? '' : 'none'; $('#ckNew').style.display = page > 0 ? '' : 'none';
   }
   function drawStrokes() { $('#ckLines').innerHTML = [...x.strokes].sort((a, b) => a.ts - b.ts).filter((s) => /^[ML\d ]+$/.test(s.d)).map((s) => `<path d="${s.d}" stroke="${CHALK[s.c] || WHITE}"/>`).join(''); }
   function buildBoard() {
     ['흰 분필', '분홍 분필', '노란 분필', '파란 분필'].forEach((n, i) => { const b = el('button', { title: `${n}: 누르고 칠판에 그려요` }, el('span', { style: `background:${CHALK[i]}` })); b.addEventListener('click', () => { chalk = chalk === i ? -1 : i; target = ''; drawBoard(); }); $('#ckPens').append(b); });
+    // 지우개: 내가 그은 줄에 대고 문지르면 그 줄이 지워진다 (친구 낙서는 그대로)
+    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); }); $('#ckPens').append(eb);
+    const pts = (d) => d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number));
+    const near = (s, [x0, y0]) => { const q = pts(s.d); return q.some(([ax, ay], i) => { const [bx, by] = q[Math.max(0, i - 1)], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x0 - ax) * dx + (y0 - ay) * dy) / l)) : 0; return Math.hypot(ax + k * dx - x0, ay + k * dy - y0) < 13; }); };
+    let rub = false;
+    const erase = (e) => { const p = at(e).split(' ').map(Number), hit = x.strokes.filter((s) => s.uid === c.uid() && s.id !== 'tmp' && near(s, p)); if (!hit.length) return; x.strokes = x.strokes.filter((s) => !hit.includes(s)); drawBoard(); run(() => P.delStrokes(hit)); };
     const sv = $('#ckDraw'), cur = $('#ckLive');
     const at = (e) => { const q = sv.getBoundingClientRect(), k = (v, n) => Math.max(0, Math.min(n, Math.round(v * n))); return `${k((e.clientX - q.left) / q.width, 880)} ${k((e.clientY - q.top) / q.height, 440)}`; };
-    const end = () => { if (!live) return; const s = live; live = null; cur.setAttribute('d', ''); const tmp = { id: 'tmp', uid: c.uid(), c: s.c, d: s.d, ts: now() }; x.strokes = [...x.strokes, tmp]; drawBoard(); run(async () => { try { await P.addStroke(c.uid(), s.c, s.d); } catch (e) { x.strokes = x.strokes.filter((z) => z !== tmp); drawBoard(); throw e; } }); };
-    sv.addEventListener('pointerdown', (e) => { if (chalk < 0 || e.button) return; const p = at(e); live = { c: chalk, d: `M${p}L${p}`, p }; cur.setAttribute('stroke', CHALK[chalk]); cur.setAttribute('d', live.d); try { sv.setPointerCapture(e.pointerId); } catch {} });
-    sv.addEventListener('pointermove', (e) => { if (!live) return; const p = at(e); if (p === live.p) return; live.p = p; live.d += `L${p}`; cur.setAttribute('d', live.d); if (live.d.length > P.STROKE_MAX - 12) { const k = live.c; end(); live = { c: k, d: `M${p}L${p}`, p }; } });
+    const end = () => { rub = false; if (!live) return; const s = live; live = null; cur.setAttribute('d', ''); const tmp = { id: 'tmp', uid: c.uid(), c: s.c, d: s.d, ts: now() }; x.strokes = [...x.strokes, tmp]; drawBoard(); run(async () => { try { await P.addStroke(c.uid(), s.c, s.d); } catch (e) { x.strokes = x.strokes.filter((z) => z !== tmp); drawBoard(); throw e; } }); };
+    sv.addEventListener('pointerdown', (e) => { if (chalk < 0 || e.button) return; if (chalk === ERASER) { rub = true; try { sv.setPointerCapture(e.pointerId); } catch {} erase(e); return; } const p = at(e); live = { c: chalk, d: `M${p}L${p}`, p }; cur.setAttribute('stroke', CHALK[chalk]); cur.setAttribute('d', live.d); try { sv.setPointerCapture(e.pointerId); } catch {} });
+    sv.addEventListener('pointermove', (e) => { if (rub) { erase(e); return; } if (!live) return; const p = at(e); if (p === live.p) return; live.p = p; live.d += `L${p}`; cur.setAttribute('d', live.d); if (live.d.length > P.STROKE_MAX - 12) { const k = live.c; end(); live = { c: k, d: `M${p}L${p}`, p }; } });
     sv.addEventListener('pointerup', end); sv.addEventListener('pointercancel', end);
     const go = () => { const i = $('#ckIn'), v = i.value.trim(); if (!v) return i.focus(); const t = target; i.value = ''; run(async () => { try { if (t) await P.addReply(c.uid(), t, v); else { page = 0; const s = c.store(); await P.addNote(c.me(), v, Object.keys(s.users).filter((id) => id !== c.uid() && s.plans[id])); if (!c.quiet()) c.play('tada'); } } catch (e) { i.value = v; throw e; } }); };
     $('#ckGo').addEventListener('click', go); onEnter($('#ckIn'), go);
