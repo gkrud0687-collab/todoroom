@@ -168,6 +168,7 @@ function rowFor(item, idx) {
     if (!has) return;
     if (pendingDel && pendingDel.id === item.id && pendingDel.until > Date.now()) { pendingDel = null; deleteTodo(item, '× 버튼'); return; }
     pendingDel = { id: item.id, until: Date.now() + 3000 };
+    if (document.activeElement === input) input.blur(); // 글자를 누른 채면 줄이 다시 그려지지 않아 '지울까요?'가 안 보였다
     render();
     setTimeout(() => { if (pendingDel && pendingDel.id === item.id && pendingDel.until <= Date.now()) { pendingDel = null; render(); } }, 3100);
   });
@@ -179,13 +180,15 @@ function render() {
   const list = $('#list');
   const active = document.activeElement;
   const activeLi = active && active.classList.contains('t') ? active.closest('li') : null;
-  const keepIdx = activeLi ? activeLi.dataset.idx : null;
+  // 쓰고 있는 줄은 그대로 두되, 자리(번호)가 아니라 할 일로 찾는다. 그 할 일이 지워졌으면 두지 않는다
+  // (전에는 지운 줄이 남고 다른 할 일이 가려졌다)
+  const keepIdx = !activeLi ? -1 : activeLi.dataset.id ? items.findIndex((t) => t.id === activeLi.dataset.id) : Math.max(items.length, Number(activeLi.dataset.idx));
   const rows = [];
   for (let i = 0; i < MAX_TODOS; i++) {
-    if (keepIdx !== null && String(i) === keepIdx) { rows.push(activeLi); continue; }
+    if (i === keepIdx) { activeLi.dataset.idx = i; rows.push(activeLi); continue; }
     rows.push(rowFor(items[i], i));
   }
-  for (const r of [...list.children]) if (r !== activeLi) r.remove();
+  for (const r of [...list.children]) if (!rows.includes(r)) r.remove();
   rows.forEach((r, i) => { if (list.children[i] !== r) list.insertBefore(r, list.children[i] || null); });
   tickPomo();
   const done = items.filter((t) => t.done).length;
@@ -297,7 +300,9 @@ async function commit(item, raw) {
     if (item) {
       if (!text) { // emptying a line no longer deletes it: only the × does
         if (raw !== item.text) log(`빈 글로 바뀐 줄을 원래대로 되돌림: "${item.text}"`);
-        msg('지우려면 줄 끝의 × 를 두 번 눌러 주세요.'); setTimeout(() => msg(''), 3000);
+        pendingDel = { id: item.id, until: Date.now() + 6000 }; // 글자를 비운 건 지우려던 것일 때가 많다: 바로 물어본다
+        setTimeout(() => { if (pendingDel && pendingDel.id === item.id && pendingDel.until <= Date.now()) { pendingDel = null; render(); } }, 6100);
+        msg('아직 안 지워졌어요. 줄 끝의 ‘지울까요?’를 누르면 지워져요.'); setTimeout(() => msg(''), 6000);
       } else if (text !== item.text) await update(ref(db, `todos/${uid}/${item.id}`), { text });
     } else if (text) {
       if (await addTodo(text)) { focusNext = true; added = true; }

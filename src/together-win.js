@@ -22,7 +22,14 @@ const face = (id) => { const u = store.users[id]; return u && manifest[u.char] ?
 const name = (id) => String((store.users[id] && store.users[id].name) || '친구');
 const pick = (owner, id) => { sel = { owner, id }; $('#talkIn').value = ''; render(); };
 const isSel = (owner, id) => !!sel && sel.owner === owner && sel.id === id;
-const check = async (t) => { try { const d = await D.toggleDone(uid, t); if (d && !quiet()) play('complete'); } catch (e) { fail(e); } };
+const check = async (t, late) => { try { const d = await D.toggleDone(uid, t); if (d && !quiet()) play('complete'); if (d && late) sayUndo(t); } catch (e) { fail(e); } };
+// 밀린 일은 체크하면 목록에서 빠지므로 잠깐 되돌릴 수 있게
+function sayUndo(t) {
+  say(`‘${t.text}’ 완료했어요`, 7000);
+  const b = el('button', { class: 'undo', text: '되돌리기' });
+  b.addEventListener('click', async () => { say(''); const cur = store.todos[uid] && store.todos[uid][t.id]; if (cur && cur.done) { try { await D.toggleDone(uid, { id: t.id, ...cur }); } catch (e) { fail(e); } } });
+  $('#msg').append(b);
+}
 const badge = (owner, id) => { const n = D.talkOf(store, owner, id).length; return n ? el('span', { class: 'n', text: String(n), title: `코멘트 ${n}개` }) : null; };
 
 function stateText(id, st) {
@@ -36,7 +43,7 @@ function stateText(id, st) {
 function column(id) {
   const now = Date.now(), u = store.users[id], p = store.plans[id], mine = id === uid;
   const todos = store.todos[id] || {}, st = stateOf(p, now);
-  const items = dayItems(todos, now).filter((t) => !t.gone).slice(0, MAX_TODOS);
+  const items = dayItems(todos, now).filter((t) => !t.gone).slice(0, MAX_TODOS).sort((a, b) => !!b.must - !!a.must); // 오늘 꼭이 맨 위
   const r = dayResult(todos, p, now), sub = stateText(id, st);
   const col = el('div', { class: 'col' }); col.style.background = BG[u.char] || '#eee';
   col.append(el('div', { class: 'who' }, el('img', { src: face(id), alt: '' }),
@@ -82,8 +89,8 @@ function column(id) {
 }
 function lateRow(owner, t) {
   const mine = owner === uid;
-  const cb = mine && tab !== 'quit' ? el('button', { class: 'cb', title: '했어요' }, el('img', { src: 'assets/ui/checkbox_empty.png', alt: '아직' })) : null;
-  if (cb) cb.addEventListener('click', () => check(t));
+  const cb = mine && tab !== 'quit' ? el('button', { class: 'cb', title: '했어요 (완료로 바뀌어요)' }, el('img', { src: 'assets/ui/checkbox_empty.png', alt: '아직' })) : null;
+  if (cb) cb.addEventListener('click', () => check(t, true));
   const tx = el('button', { class: 'tx' }, el('span', { class: 't', text: t.text }));
   tx.addEventListener('click', () => pick(owner, t.id));
   return el('div', { class: 'lr' + (isSel(owner, t.id) ? ' sel' : '') }, el('img', { class: 'f', src: face(owner), alt: name(owner), title: name(owner) }), cb, tx,
@@ -123,6 +130,10 @@ function renderTalk() {
       if (!today && !future) acts.append(el('i', { class: 'br' }), el('span', { class: 'why', text: '왜 밀렸어?' }));
       if (!today && !future) for (const [k, label] of Object.entries(WHY)) acts.append(act(label, () => D.setWhy(uid, t, t.why === k ? null : k), t.why === k));
     }
+  }
+  if (sel.owner === uid && !t.done && !future && (!today || t.quit)) { // 잘못 적은 것·시험 삼아 적은 것: 두 번 눌러 지우기
+    const b = act('지우기', async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 지울까?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '지우기'; } }, 3000); return ''; } await D.trashTodo(uid, t); sel = null; render(); return '지웠어요. 하루 동안 휴지통에 있어요'; });
+    const br = acts.querySelector('.br'); acts.insertBefore(b, br);
   }
   const list = D.talkOf(store, sel.owner, t.id);
   if (!list.length) box.append(el('div', { class: 'emp', text: '아직 코멘트가 없어요. 첫마디를 남겨 보세요' }));

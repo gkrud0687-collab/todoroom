@@ -70,6 +70,8 @@ export async function moveTodo(uid, todos, t, plus) {
   await update(ref(db, `todos/${uid}/${t.id}`), movePatch(t, plus, now));
   return '';
 }
+// 기록 없이 지우기. 할 일 창의 ×와 같이 휴지통에 하루 남는다
+export const trashTodo = (uid, t) => update(ref(db), { [`todos/${uid}/${t.id}`]: null, [`trash/${uid}/${t.id}`]: { text: String(t.text || ''), done: !!t.done, createdAt: Number(t.createdAt) || Date.now(), deletedAt: Date.now(), reason: '함께 보기에서 지움' } });
 export const setQuit = (uid, t, on) => update(ref(db, `todos/${uid}/${t.id}`), { quit: on ? Date.now() : null, runningSince: null });
 export const setWhy = (uid, t, why) => update(ref(db, `todos/${uid}/${t.id}`), { why: why || null });
 

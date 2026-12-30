@@ -44,7 +44,8 @@ export function todaysTodos(obj) {
     .map(([id, t]) => ({ id, ...t }))
     .filter((t) => t && typeof t.text === 'string' && Number(t.createdAt) >= s && Number(t.createdAt) < e.getTime())
     .sort((a, b) => a.createdAt - b.createdAt)
-    .slice(0, MAX_TODOS);
+    .slice(0, MAX_TODOS)
+    .sort((a, b) => !!b.must - !!a.must); // ★ 오늘 꼭 할 것이 맨 위, 나머지는 적은 순서
 }
 
 export function el(tag, props = {}, ...kids) {
