@@ -125,7 +125,7 @@ export function initPages(c) {
   function buildBoard() {
     ['흰 분필', '분홍 분필', '노란 분필', '파란 분필'].forEach((n, i) => { const b = el('button', { title: `${n}: 누르고 칠판에 그려요` }, el('span', { style: `background:${CHALK[i]}` })); b.addEventListener('click', () => { chalk = chalk === i ? -1 : i; target = ''; drawBoard(); }); $('#ckPens').append(b); });
     // 지우개: 내가 그은 줄에 대고 문지르면 그 줄이 지워진다 (친구 낙서는 그대로)
-    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); }); $('#ckPens').append(eb);
+    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); if (chalk === ERASER) c.say('내가 그은 줄을 꾹 누른 채 문지르면 지워져요. 쓴 글은 지우개를 끄고 눌러 주세요', 5000); }); $('#ckPens').append(eb);
     const pts = (d) => d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number));
     const near = (s, [x0, y0]) => { const q = pts(s.d); return q.some(([ax, ay], i) => { const [bx, by] = q[Math.max(0, i - 1)], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x0 - ax) * dx + (y0 - ay) * dy) / l)) : 0; return Math.hypot(ax + k * dx - x0, ay + k * dy - y0) < 13; }); };
     let rub = false;
