@@ -99,7 +99,7 @@ export function initPages(c) {
   const letters = (t) => { const ch = [...t], size = Math.min(104, Math.floor(650 / Math.max(5, ch.length))); return ch.map((k, i) => { const w = k === ' ' ? size * 0.28 : /[!?.~]/.test(k) ? size * 0.42 : size, col = LETTER[i % 6], g = `<text x="50" y="88"`;
     return `<svg viewBox="0 0 100 112" preserveAspectRatio="xMidYMid slice" style="width:${w}px;height:${size * 1.12}px;transform:translateY(${[0, 7, -5, 5, -4, 3][i % 6]}px) rotate(${[-6, 4, -3, 6, -5, 5][i % 6]}deg)"><g font-family="Jua" font-size="96" text-anchor="middle" stroke-linejoin="round">${g} fill="${col}" stroke="${col}" stroke-width="23">${esc(k)}</text>${g} fill="#1c2823" stroke="#1c2823" stroke-width="15">${esc(k)}</text>${g} fill="${col}">${esc(k)}</text></g></svg>`; }).join(''); };
   const notes = () => [...x.notes].sort((a, b) => b.ts - a.ts);
-  const replies = (n, k) => Object.entries(n.rs || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.ts - b.ts).slice(-k).map((r) => el('span', { class: 'rs' }, faceImg(r.uid), r.text));
+  const replies = (n, k) => Object.entries(n.rs || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.ts - b.ts).slice(-k).map((r) => el('span', { class: 'rs', 'data-n': n.id, 'data-r': r.id, 'data-u': r.uid }, faceImg(r.uid), r.text));
   function drawBoard() {
     if (live) return;
     const all = notes(), pages = Math.max(1, Math.ceil(all.length / 4)); page = Math.min(page, pages - 1);
@@ -125,10 +125,10 @@ export function initPages(c) {
   function buildBoard() {
     ['흰 분필', '분홍 분필', '노란 분필', '파란 분필'].forEach((n, i) => { const b = el('button', { title: `${n}: 누르고 칠판에 그려요` }, el('span', { style: `background:${CHALK[i]}` })); b.addEventListener('click', () => { chalk = chalk === i ? -1 : i; target = ''; drawBoard(); }); $('#ckPens').append(b); });
     // 지우개: 내가 그은 줄에 대고 문지르면 그 줄이 지워진다 (친구 낙서는 그대로)
-    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); if (chalk === ERASER) c.say(x.strokes.some((s) => s.uid === c.uid()) ? '내가 그은 줄을 꾹 누른 채 문지르면 지워져요' : '지울 내 낙서가 없어요. 분필로 그린 것만 지워져요', 5000); }); $('#ckPens').append(eb);
+    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); if (chalk === ERASER) c.say(x.strokes.some((s) => s.uid === c.uid()) ? '내 낙서를 꾹 누른 채 문지르면 지워져요. 내가 쓴 글은 두 번 문질러요' : '내가 쓴 글은 두 번 문지르면 지워져요', 5000); }); $('#ckPens').append(eb);
     const pts = (d) => d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number));
     const near = (s, [x0, y0]) => { const q = pts(s.d); return q.some(([ax, ay], i) => { const [bx, by] = q[Math.max(0, i - 1)], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x0 - ax) * dx + (y0 - ay) * dy) / l)) : 0; return Math.hypot(ax + k * dx - x0, ay + k * dy - y0) < 13; }); };
-    let rub = false;
+    let rub = false, rubbed = {};
     const erase = (e) => { const p = at(e).split(' ').map(Number), hit = x.strokes.filter((s) => s.uid === c.uid() && s.id !== 'tmp' && near(s, p)); if (!hit.length) return false; x.strokes = x.strokes.filter((s) => !hit.includes(s)); drawBoard(); run(() => P.delStrokes(hit)); return true; };
     // 지우개를 댔는데 못 지우는 것이면 까닭을 말해 준다 (아무 반응이 없으면 고장처럼 보인다)
     const inside = (n, e) => { const r = n.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; };
@@ -136,10 +136,17 @@ export function initPages(c) {
       const p = at(e).split(' ').map(Number), other = x.strokes.find((s) => s.uid !== c.uid() && near(s, p));
       if (other) return c.say(`${c.name(other.uid)} 낙서예요. 그린 사람만 지울 수 있어요`, 4500);
       const list = notes().slice(page * 4, page * 4 + 4), els = [$('#ckBig'), ...document.querySelectorAll('#ckSmall .cs')], n = list[els.findIndex((b) => inside(b, e))];
-      if (n && n.uid === c.uid()) { target = n.id; chalk = -1; drawBoard(); return c.say('이 글을 지우려면 아래 ‘이 글 지우기’를 두 번 눌러 주세요', 6000); }
+      // 쓴 글·한마디: 실수로 날리지 않게 두 번 문질러야 지워진다
+      const r = [...document.querySelectorAll('.bd .rs[data-r]')].find((b) => inside(b, e));
+      const mineTwice = (path, what) => {
+        if (rubbed.path === path && now() - rubbed.at < 5000) { rubbed = {}; run(async () => { await P.del(path); return '지웠어요'; }); return; }
+        rubbed = { path, at: now() }; c.say(`${what} 한 번 더 문지르면 지워져요`, 5000);
+      };
+      if (r) return r.dataset.u === c.uid() ? mineTwice(`board/notes/${r.dataset.n}/rs/${r.dataset.r}`, '이 한마디를') : c.say(`${c.name(r.dataset.u)} 한마디예요. 쓴 사람만 지울 수 있어요`, 4500);
+      if (n && n.uid === c.uid()) return mineTwice(`board/notes/${n.id}`, `‘${n.text}’을(를)`);
       if (n) return c.say(`${c.name(n.uid)} 글이에요. 쓴 사람만 지울 수 있어요`, 4500);
       if ([...document.querySelectorAll('.bd .deco path,.bd .deco circle,.bd .deco rect')].some((d) => inside(d, e))) return c.say('이건 칠판에 처음부터 있는 그림이라 안 지워져요', 4500);
-      if (!x.strokes.some((s) => s.uid === c.uid())) return c.say('지울 내 낙서가 없어요', 3500);
+      c.say('여기에는 지울 것이 없어요', 2500);
     };
     const sv = $('#ckDraw'), cur = $('#ckLive');
     const at = (e) => { const q = sv.getBoundingClientRect(), k = (v, n) => Math.max(0, Math.min(n, Math.round(v * n))); return `${k((e.clientX - q.left) / q.width, 880)} ${k((e.clientY - q.top) / q.height, 440)}`; };
