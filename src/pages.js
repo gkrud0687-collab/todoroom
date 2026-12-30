@@ -125,15 +125,26 @@ export function initPages(c) {
   function buildBoard() {
     ['흰 분필', '분홍 분필', '노란 분필', '파란 분필'].forEach((n, i) => { const b = el('button', { title: `${n}: 누르고 칠판에 그려요` }, el('span', { style: `background:${CHALK[i]}` })); b.addEventListener('click', () => { chalk = chalk === i ? -1 : i; target = ''; drawBoard(); }); $('#ckPens').append(b); });
     // 지우개: 내가 그은 줄에 대고 문지르면 그 줄이 지워진다 (친구 낙서는 그대로)
-    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); if (chalk === ERASER) c.say('내가 그은 줄을 꾹 누른 채 문지르면 지워져요. 쓴 글은 지우개를 끄고 눌러 주세요', 5000); }); $('#ckPens').append(eb);
+    const eb = el('button', { id: 'ckErase', title: '지우개: 내가 그은 줄을 문질러서 지워요' }, el('span', { class: 'er' }), '지우개'); eb.addEventListener('click', () => { chalk = chalk === ERASER ? -1 : ERASER; target = ''; drawBoard(); if (chalk === ERASER) c.say(x.strokes.some((s) => s.uid === c.uid()) ? '내가 그은 줄을 꾹 누른 채 문지르면 지워져요' : '지울 내 낙서가 없어요. 분필로 그린 것만 지워져요', 5000); }); $('#ckPens').append(eb);
     const pts = (d) => d.split(/[ML]/).filter(Boolean).map((p) => p.trim().split(' ').map(Number));
     const near = (s, [x0, y0]) => { const q = pts(s.d); return q.some(([ax, ay], i) => { const [bx, by] = q[Math.max(0, i - 1)], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x0 - ax) * dx + (y0 - ay) * dy) / l)) : 0; return Math.hypot(ax + k * dx - x0, ay + k * dy - y0) < 13; }); };
     let rub = false;
-    const erase = (e) => { const p = at(e).split(' ').map(Number), hit = x.strokes.filter((s) => s.uid === c.uid() && s.id !== 'tmp' && near(s, p)); if (!hit.length) return; x.strokes = x.strokes.filter((s) => !hit.includes(s)); drawBoard(); run(() => P.delStrokes(hit)); };
+    const erase = (e) => { const p = at(e).split(' ').map(Number), hit = x.strokes.filter((s) => s.uid === c.uid() && s.id !== 'tmp' && near(s, p)); if (!hit.length) return false; x.strokes = x.strokes.filter((s) => !hit.includes(s)); drawBoard(); run(() => P.delStrokes(hit)); return true; };
+    // 지우개를 댔는데 못 지우는 것이면 까닭을 말해 준다 (아무 반응이 없으면 고장처럼 보인다)
+    const inside = (n, e) => { const r = n.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; };
+    const why = (e) => {
+      const p = at(e).split(' ').map(Number), other = x.strokes.find((s) => s.uid !== c.uid() && near(s, p));
+      if (other) return c.say(`${c.name(other.uid)} 낙서예요. 그린 사람만 지울 수 있어요`, 4500);
+      const list = notes().slice(page * 4, page * 4 + 4), els = [$('#ckBig'), ...document.querySelectorAll('#ckSmall .cs')], n = list[els.findIndex((b) => inside(b, e))];
+      if (n && n.uid === c.uid()) { target = n.id; chalk = -1; drawBoard(); return c.say('이 글을 지우려면 아래 ‘이 글 지우기’를 두 번 눌러 주세요', 6000); }
+      if (n) return c.say(`${c.name(n.uid)} 글이에요. 쓴 사람만 지울 수 있어요`, 4500);
+      if ([...document.querySelectorAll('.bd .deco path,.bd .deco circle,.bd .deco rect')].some((d) => inside(d, e))) return c.say('이건 칠판에 처음부터 있는 그림이라 안 지워져요', 4500);
+      if (!x.strokes.some((s) => s.uid === c.uid())) return c.say('지울 내 낙서가 없어요', 3500);
+    };
     const sv = $('#ckDraw'), cur = $('#ckLive');
     const at = (e) => { const q = sv.getBoundingClientRect(), k = (v, n) => Math.max(0, Math.min(n, Math.round(v * n))); return `${k((e.clientX - q.left) / q.width, 880)} ${k((e.clientY - q.top) / q.height, 440)}`; };
     const end = () => { rub = false; if (!live) return; const s = live; live = null; cur.setAttribute('d', ''); const tmp = { id: 'tmp', uid: c.uid(), c: s.c, d: s.d, ts: now() }; x.strokes = [...x.strokes, tmp]; drawBoard(); run(async () => { try { await P.addStroke(c.uid(), s.c, s.d); } catch (e) { x.strokes = x.strokes.filter((z) => z !== tmp); drawBoard(); throw e; } }); };
-    sv.addEventListener('pointerdown', (e) => { if (chalk < 0 || e.button) return; if (chalk === ERASER) { rub = true; try { sv.setPointerCapture(e.pointerId); } catch {} erase(e); return; } const p = at(e); live = { c: chalk, d: `M${p}L${p}`, p }; cur.setAttribute('stroke', CHALK[chalk]); cur.setAttribute('d', live.d); try { sv.setPointerCapture(e.pointerId); } catch {} });
+    sv.addEventListener('pointerdown', (e) => { if (chalk < 0 || e.button) return; if (chalk === ERASER) { rub = true; try { sv.setPointerCapture(e.pointerId); } catch {} if (!erase(e)) why(e); return; } const p = at(e); live = { c: chalk, d: `M${p}L${p}`, p }; cur.setAttribute('stroke', CHALK[chalk]); cur.setAttribute('d', live.d); try { sv.setPointerCapture(e.pointerId); } catch {} });
     sv.addEventListener('pointermove', (e) => { if (rub) { erase(e); return; } if (!live) return; const p = at(e); if (p === live.p) return; live.p = p; live.d += `L${p}`; cur.setAttribute('d', live.d); if (live.d.length > P.STROKE_MAX - 12) { const k = live.c; end(); live = { c: k, d: `M${p}L${p}`, p }; } });
     sv.addEventListener('pointerup', end); sv.addEventListener('pointercancel', end);
     const go = () => { const i = $('#ckIn'), v = i.value.trim(); if (!v) return i.focus(); const t = target; i.value = ''; run(async () => { try { if (t) await P.addReply(c.uid(), t, v); else { page = 0; const s = c.store(); await P.addNote(c.me(), v, Object.keys(s.users).filter((id) => id !== c.uid() && s.plans[id])); if (!c.quiet()) c.play('tada'); } } catch (e) { i.value = v; throw e; } }); };
