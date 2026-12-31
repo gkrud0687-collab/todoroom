@@ -15,7 +15,7 @@
       },
       {
         "icon": "assets/ui/icon_board.png",
-        "head": "칠판 지우개",
+        "head": "낙서장 지우개",
         "text": "내 낙서는 한 번, 내가 쓴 글은 두 번 문지르면 지워져요."
       }
     ]
@@ -56,8 +56,8 @@
       },
       {
         "icon": "assets/ui/icon_board.png",
-        "head": "축하 칠판",
-        "text": "축하할 일을 쓰고, 분필로 낙서도 해요."
+        "head": "낙서장",
+        "text": "아무 말이나 쓰고, 분필로 그림도 그려요."
       },
       {
         "icon": "assets/ui/btn_note.png",

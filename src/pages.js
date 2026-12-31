@@ -1,4 +1,4 @@
-// 함께 보기 창의 달력 / 운동·독서 / 축하 칠판 탭
+// 함께 보기 창의 달력 / 운동·독서 / 낙서장 탭
 import { el } from './fb.js';
 import { dayKey } from './time.js';
 import { dayResult, daysBetween, startOfDay, bookState, weekCount, weekDays } from './together.js';
@@ -106,7 +106,7 @@ export function initPages(c) {
     $('#spDate').value = $('#bkStart').value = dayKey(now());
   }
 
-  // ---------- 축하 칠판 ----------
+  // ---------- 낙서장 (칠판) ----------
   const ERASER = 4;
   let chalk = -1, target = '', page = 0, live = null; // live: 지금 긋는 중인 선
   const letters = (t) => { const ch = [...t], size = Math.min(104, Math.floor(650 / Math.max(5, ch.length))); return ch.map((k, i) => { const w = k === ' ' ? size * 0.28 : /[!?.~]/.test(k) ? size * 0.42 : size, col = LETTER[i % 6], g = `<text x="50" y="88"`;
@@ -120,7 +120,7 @@ export function initPages(c) {
     const pick = (n) => () => { target = target === n.id ? '' : n.id; chalk = -1; drawBoard(); if (target) $('#ckIn').focus(); };
     const B = $('#ckBig'); B.textContent = ''; B.onclick = big ? pick(big) : null; B.disabled = !big;
     if (big) { const h = el('span', { class: 'bl' }); h.innerHTML = letters(big.text); B.append(h, el('span', { class: 'bw' + (target === big.id ? ' on' : '') }, faceImg(big.uid), `${c.name(big.uid)} 씀`)); }
-    else B.append(el('span', { class: 'bl' })), (B.firstChild.innerHTML = letters('축하해요!')), B.append(el('span', { class: 'bw', text: '축하할 일을 아래에 적어 보세요' }));
+    else B.append(el('span', { class: 'bl' })), (B.firstChild.innerHTML = letters('낙서장')), B.append(el('span', { class: 'bw', text: '아무거나 쓰고 그려 보세요' }));
     const R = $('#ckRs'); R.textContent = ''; if (big) R.append(...replies(big, 3));
     const S = $('#ckSmall'); S.textContent = '';
     small.forEach((n, i) => { const b = el('button', { class: 'cs' + (target === n.id ? ' on' : '') }, el('b', { text: n.text, style: `color:${['#8dbbe8', '#f3a6c8', '#f0d878'][i]}` }), el('span', { class: 'rs' }, faceImg(n.uid), `${c.name(n.uid)} 씀`), ...replies(n, 1)); b.style.transform = `rotate(${[-3, 2, -2][i]}deg)`; b.addEventListener('click', pick(n)); S.append(b); });
@@ -128,7 +128,7 @@ export function initPages(c) {
     const t = all.find((n) => n.id === target); if (!t) target = '';
     document.querySelectorAll('#ckPens button').forEach((b, i) => b.classList.toggle('on', chalk === i));
     $('#ckDraw').style.pointerEvents = chalk < 0 ? 'none' : 'auto';
-    $('#ckIn').placeholder = t ? `‘${t.text}’에 한마디 (${P.NOTE_LEN}자)` : `축하할 일 쓰기 (${P.NOTE_LEN}자)`; $('#ckGo').textContent = t ? '한마디' : '쓰기';
+    $('#ckIn').placeholder = t ? `‘${t.text}’에 한마디 (${P.NOTE_LEN}자)` : `아무 말이나 쓰기 (${P.NOTE_LEN}자)`; $('#ckGo').textContent = t ? '한마디' : '쓰기';
     $('#ckDel').style.display = t && t.uid === c.uid() ? '' : 'none';
     $('#ckWipe').disabled = !x.strokes.some((s) => s.uid === c.uid());
     $('#ckDraw').classList.toggle('rub', chalk === ERASER);
@@ -167,7 +167,7 @@ export function initPages(c) {
     sv.addEventListener('pointerdown', (e) => { if (chalk < 0 || e.button) return; if (chalk === ERASER) { rub = true; try { sv.setPointerCapture(e.pointerId); } catch {} if (!erase(e)) why(e); return; } const p = at(e); live = { c: chalk, d: `M${p}L${p}`, p }; cur.setAttribute('stroke', CHALK[chalk]); cur.setAttribute('d', live.d); try { sv.setPointerCapture(e.pointerId); } catch {} });
     sv.addEventListener('pointermove', (e) => { if (rub) { erase(e); return; } if (!live) return; const p = at(e); if (p === live.p) return; live.p = p; live.d += `L${p}`; cur.setAttribute('d', live.d); if (live.d.length > P.STROKE_MAX - 12) { const k = live.c; end(); live = { c: k, d: `M${p}L${p}`, p }; } });
     sv.addEventListener('pointerup', end); sv.addEventListener('pointercancel', end);
-    const go = () => { const i = $('#ckIn'), v = i.value.trim(); if (!v) return i.focus(); const t = target; i.value = ''; run(async () => { try { if (t) await P.addReply(c.uid(), t, v); else { page = 0; const s = c.store(); await P.addNote(c.me(), v, Object.keys(s.users).filter((id) => id !== c.uid() && s.plans[id])); if (!c.quiet()) c.play('tada'); } } catch (e) { i.value = v; throw e; } }); };
+    const go = () => { const i = $('#ckIn'), v = i.value.trim(); if (!v) return i.focus(); const t = target; i.value = ''; run(async () => { try { if (t) await P.addReply(c.uid(), t, v); else { page = 0; const s = c.store(); await P.addNote(c.me(), v, Object.keys(s.users).filter((id) => id !== c.uid() && s.plans[id])); if (!c.quiet()) c.play('complete'); } } catch (e) { i.value = v; throw e; } }); };
     $('#ckGo').addEventListener('click', go); onEnter($('#ckIn'), go);
     const sure = (b, fn) => { const label = b.textContent; b.addEventListener('click', () => { if (b.textContent === label) { b.textContent = '정말 지울까?'; setTimeout(() => { b.textContent = label; }, 3000); } else { b.textContent = label; run(fn); } }); };
     sure($('#ckDel'), async () => { const id = target; target = ''; await P.del(`board/notes/${id}`); });

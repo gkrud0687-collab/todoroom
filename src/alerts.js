@@ -134,7 +134,7 @@ export function startAlerts(ctx) {
       if (!ready || !p || (m.type === 'nudge' && st !== 'on') || (office() && st !== 'on')) continue; // 퇴근했으면 다음에 켤 때
       mailShown.add(id); update(ref(db, `mail/${uid}/${id}`), { read: true }).catch(() => {});
       const who = m.name || '친구', a = { key: 'mail:' + id, kind: m.type, what: m.todoText || '', day0: dayKey(now()) };
-      if (m.type === 'party') { put(a, [line([m.from], `${who}, 축하 칠판에 썼어!\n‘${m.text || ''}’`), btns(open(a, '칠판 보기', { tab: 'board' }), ok(a, '닫기'))]); sound('tada', true); continue; }
+      if (m.type === 'party') { put(a, [line([m.from], `${who}, 낙서장에 썼어!\n‘${m.text || ''}’`), btns(open(a, '낙서장 보기', { tab: 'board' }), ok(a, '닫기'))]); sound('open', true); continue; }
       if (m.type === 'talk') { put(a, [line([m.from], `${who}: ${String(m.text || '').slice(0, 80)}`), office() ? null : el('div', { class: 'as1', text: `‘${m.todoText || ''}’에 남긴 코멘트` }), btns(open(a), ok(a, '닫기'))].filter(Boolean)); sound('open', true); continue; }
       const wrote = dayResult(store.todos[uid], p, now()).n > 0;
       if (!m.todoText && wrote) continue;
