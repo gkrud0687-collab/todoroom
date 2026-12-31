@@ -113,8 +113,8 @@ test('이번 주 운동한 날 수', () => {
   const l = [{ uid: 'c', date: '2027-01-03' }, { uid: 'c', date: '2027-01-05' }, { uid: 'c', date: '2027-01-05' }, { uid: 'c', date: '2027-01-02' }, { uid: 'h', date: '2027-01-05' }];
   assert.equal(T.weekCount(l, 'c', at(6, 12)), 2);
 });
-test('코멘트 날짜: 오늘은 시각, 어제, 그 전은 날짜', () => {
+test('코멘트 날짜는 모두 날짜로만', () => {
   const now = at(5, 0, 30);
-  assert.equal(T.whenText(at(5, 0, 5), now), '오늘 00:05'); assert.equal(T.whenText(at(4, 23, 50), now), '어제');
+  assert.equal(T.whenText(at(5, 0, 5), now), '1.5'); assert.equal(T.whenText(at(4, 23, 50), now), '1.4');
   assert.equal(T.whenText(at(3, 9), now), '1.3'); assert.equal(T.whenText(new Date(2026, 11, 30, 9).getTime(), now), '26.12.30');
 });

@@ -20,11 +20,9 @@ export const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 
 export const addDays = (ts, n) => { const d = new Date(startOfDay(ts)); d.setDate(d.getDate() + n); return d.getTime(); };
 export const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS);
 export const pastName = (ts, now) => (daysBetween(ts, now) === 1 ? '어제' : '지난번');
-// 코멘트 옆 날짜: 오늘 것은 시각까지, 어제 것은 '어제', 그 전은 12.30 (해가 다르면 연도도)
+// 코멘트 옆 날짜: 12.30 (해가 다르면 26.12.30)
 export function whenText(ts, now) {
-  const d = new Date(ts), n = daysBetween(ts, now), p = (v) => String(v).padStart(2, '0');
-  if (n <= 0) return `오늘 ${p(d.getHours())}:${p(d.getMinutes())}`;
-  if (n === 1) return '어제';
+  const d = new Date(ts);
   return `${d.getFullYear() === new Date(now).getFullYear() ? '' : `${String(d.getFullYear()).slice(2)}.`}${d.getMonth() + 1}.${d.getDate()}`;
 }
 export const minuteOf = (ts) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); };
