@@ -75,7 +75,7 @@ export function initPages(c) {
       const dots = days.map((k, i) => { const n = el(mine && k <= today ? 'button' : 'span', { class: 'pd' + (got[k] ? ' on' : '') + (k === today ? ' now' : ''), title: `${'일월화수목금토'[i]}요일${got[k] ? ' 먹음' : ''}` }); if (mine && k <= today) n.addEventListener('click', flip(k)); return n; });
       const st = mine ? el('button', { class: 'pb' + (ate ? ' on' : ''), title: ate ? '누르면 취소돼요' : '' , text: ate ? '먹었어!' : '먹었어?' }) : el('span', { class: 'ps' + (ate ? ' on' : ''), text: ate ? '먹음' : '아직' });
       if (mine) st.addEventListener('click', flip(today));
-      box.append(el('div', { class: 'pc' }, faceImg(id), el('span', { class: 'pn' }, el('b', { text: c.name(id) }), el('span', { class: 'pw' }, ...dots)), st));
+      box.append(el('div', { class: 'pc' }, faceImg(id), el('span', { class: 'pn' }, el('b', { text: c.name(id) })), st, el('span', { class: 'pw' }, ...dots)));
     }
   }
   function drawLog() {

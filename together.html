@@ -140,14 +140,15 @@
   .pl{flex:none;border-radius:14px;padding:10px 14px 12px;background:#e6f3de;display:flex;flex-direction:column;gap:6px}
   .pt{font-size:13px;color:#4b5f42;margin-left:10px}
   #plList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .pc{display:flex;align-items:center;gap:7px;height:50px;padding:0 9px;border-radius:12px;background:#fff;min-width:0}
+  .pc{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;padding:6px 9px 5px;border-radius:12px;background:#fff;min-width:0}
   .pc>img{width:34px;height:30px;object-fit:contain;flex:none}
   .pn{flex:1;min-width:0}
-  .pn b{display:block;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pw{display:flex;gap:2px;margin-left:-2px}
-  .pd{width:13px;height:16px;padding:0;border:0;background:radial-gradient(circle,#d9e3d2 0 4px,transparent 4.6px)}
-  .pd.on{background:radial-gradient(circle,#4f9a55 0 4.6px,transparent 5.2px)}
-  .pd.now:not(.on){background:radial-gradient(circle,#fff 0 3px,#4f9a55 3.5px 4.8px,transparent 5.300px)}
+  .pn b{display:block;line-height:34px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pw{flex-basis:100%;display:flex;justify-content:space-between}
+  .pd{width:25px;height:25px;padding:0;border:0;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cg transform=%22rotate%28-40 24 24%29%22%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22%23f4f6f1%22/%3E%3Cpath d=%22M24 14.500h10.500a9.500 9.500 0 0 1 0 19H24z%22 fill=%22%23e9ede5%22/%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22none%22 stroke=%22%23c3cdbb%22 stroke-width=%223%22 /%3E%3C/g%3E%3C/svg%3E") center/25px no-repeat}
+  .pd.now{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cg transform=%22rotate%28-40 24 24%29%22%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22%23ffffff%22/%3E%3Cpath d=%22M24 14.500h10.500a9.500 9.500 0 0 1 0 19H24z%22 fill=%22%23fdf0f4%22/%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22none%22 stroke=%22%23e2809f%22 stroke-width=%223%22 stroke-dasharray=%224 3%22/%3E%3C/g%3E%3C/svg%3E")}
+  .pd.on{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cg transform=%22rotate%28-40 24 24%29%22%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22%23ffe9a8%22/%3E%3Cpath d=%22M24 14.500h10.500a9.500 9.500 0 0 1 0 19H24z%22 fill=%22%23f47fa3%22/%3E%3Crect x=%224%22 y=%2214.500%22 width=%2240%22 height=%2219%22 rx=%229.500%22 fill=%22none%22 stroke=%22%235b3a4c%22 stroke-width=%223%22 /%3E%3Cpath d=%22M24 14.500v19%22 stroke=%22%235b3a4c%22 stroke-width=%222.500%22/%3E%3Cpath d=%22M11 20.500q2.500-2 6-2M29 20.500h5%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%222.600%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3C/svg%3E")}
+  button.pd:hover{transform:scale(1.18)}
   .pb{height:34px;padding:0 10px;border:2px solid #4f9a55;border-radius:10px;background:#fff;color:#2f6b36;font-size:13px;font-weight:700;flex:none;white-space:nowrap}
   .pb:hover{background:#f1f8ee}
   .pb.on{background:#3f8547;border-color:#3f8547;color:#fff}
@@ -238,7 +239,7 @@
           <label class="due"><input type="checkbox" id="calDue">마감이에요</label><div class="wr"><input id="calIn" maxlength="30" placeholder="일정 적기"><button class="go" id="calGo">적기</button></div></div></div>
     </div>
     <div class="pane" id="p-log">
-      <div class="pl"><div class="lt2"><h2>영양제</h2><span class="pt">오늘 먹었으면 눌러요. 동그라미는 이번 주(일~토)예요</span></div><div id="plList"></div></div>
+      <div class="pl"><div class="lt2"><h2>영양제</h2><span class="pt">오늘 먹었으면 눌러요. 알약은 이번 주(일~토)예요</span></div><div id="plList"></div></div>
       <div class="lg"><div class="lp sp"><div class="lt2"><h2>운동 기록</h2><span class="wl">이번 주</span><span class="sum" id="spWeek"></span></div><div class="scroll" id="spList"></div>
           <div class="fm"><input id="spIn" maxlength="20" placeholder="무슨 운동?" style="flex:1"><input id="spAm" maxlength="12" placeholder="30분, 5km" style="width:92px"></div><div class="fm"><label>운동한 날 <input type="date" id="spDate"></label><button class="go" id="spGo">적기</button></div></div>
         <div class="lp bp"><div class="lt2"><h2>독서 기록</h2></div><div class="scroll" id="bkList"></div>
