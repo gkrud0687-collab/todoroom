@@ -2,7 +2,7 @@
 import { remove, ref } from 'firebase/database';
 import { db, ensureUser, manifest, CHARS, MAX_TODOS, MAX_TEXT, el } from './fb.js';
 import { play, setSoundSettings } from './sound.js';
-import { fmtMin, pastName, stateOf, worksOn, addDays, dayItems, dayResult, lateItems, quitItems, allStamped, membersOn, deadlineOf, prevWorkday, WHY } from './together.js';
+import { fmtMin, pastName, whenText, stateOf, worksOn, addDays, dayItems, dayResult, lateItems, quitItems, allStamped, membersOn, deadlineOf, prevWorkday, WHY } from './together.js';
 import { dayKey } from './time.js';
 import * as D from './together-db.js';
 import { initPages } from './pages.js';
@@ -140,7 +140,7 @@ function renderTalk() {
   for (const c of list) {
     const x = c.uid === uid || sel.owner === uid ? el('button', { text: '×', title: '지우기' }) : null;
     if (x) x.addEventListener('click', () => remove(ref(db, `together/talk/${sel.owner}/${t.id}/${c.cid}`)).catch(fail));
-    box.append(el('div', { class: 'cm' }, el('img', { src: face(c.uid), alt: name(c.uid), title: name(c.uid) }), el('span', { text: c.text }), x));
+    box.append(el('div', { class: 'cm' }, el('img', { src: face(c.uid), alt: name(c.uid), title: name(c.uid) }), el('span', { text: c.text }), c.ts ? el('small', { text: whenText(c.ts, Date.now()), title: new Date(c.ts).toLocaleString('ko-KR', { dateStyle: 'long', timeStyle: 'short' }) }) : null, x));
   }
   box.scrollTop = box.scrollHeight;
 }
