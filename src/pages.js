@@ -1,7 +1,8 @@
 // 함께 보기 창의 달력 / 운동·독서 / 축하 칠판 탭
 import { el } from './fb.js';
 import { dayKey } from './time.js';
-import { dayResult, daysBetween, startOfDay, bookState, weekCount } from './together.js';
+import { dayResult, daysBetween, startOfDay, bookState, weekCount, weekDays } from './together.js';
+import { setPill } from './together-db.js';
 import * as P from './pages-db.js';
 
 const $ = (s) => document.querySelector(s);
@@ -66,7 +67,19 @@ export function initPages(c) {
 
   // ---------- 운동·독서 ----------
   const ago = (k) => { const n = daysBetween(keyTs(k), now()); return n === 0 ? '오늘' : n === 1 ? '어제' : md(k); };
+  function drawPills() {
+    const box = $('#plList'), today = dayKey(now()), days = weekDays(now()); box.textContent = '';
+    for (const id of c.ids()) {
+      const plan = c.store().plans[id], got = (plan && plan.pills) || {}, mine = id === c.uid(), ate = !!got[today];
+      const flip = (k) => () => run(async () => { if (!plan) return '‘내 시간 정하기’를 먼저 해 주세요'; await setPill(id, plan, k, !got[k], now()); if (!got[k] && k === today && !c.quiet()) c.play('complete'); });
+      const dots = days.map((k, i) => { const n = el(mine && k <= today ? 'button' : 'span', { class: 'pd' + (got[k] ? ' on' : '') + (k === today ? ' now' : ''), title: `${'일월화수목금토'[i]}요일${got[k] ? ' 먹음' : ''}` }); if (mine && k <= today) n.addEventListener('click', flip(k)); return n; });
+      const st = mine ? el('button', { class: 'pb' + (ate ? ' on' : ''), title: ate ? '누르면 취소돼요' : '' , text: ate ? '먹었어!' : '먹었어?' }) : el('span', { class: 'ps' + (ate ? ' on' : ''), text: ate ? '먹음' : '아직' });
+      if (mine) st.addEventListener('click', flip(today));
+      box.append(el('div', { class: 'pc' }, faceImg(id), el('span', { class: 'pn' }, el('b', { text: c.name(id) }), el('span', { class: 'pw' }, ...dots)), st));
+    }
+  }
   function drawLog() {
+    drawPills();
     const wk = $('#spWeek'); wk.textContent = '';
     for (const id of c.ids()) wk.append(el('span', { title: `${c.name(id)} 이번 주 운동한 날` }, faceImg(id), el('b', { text: `${weekCount(x.sport, id, now())}일` })));
     const s = $('#spList'); s.textContent = '';

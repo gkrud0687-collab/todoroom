@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.14.0",
+    "title": "영양제 체크가 생겼어요!",
+    "items": [
+      {
+        "icon": "assets/ui/icon_pill.png",
+        "head": "영양제 체크",
+        "text": "함께 보기의 ‘기록’에서 먹은 날을 눌러 주세요. 넷이 서로 보여요."
+      },
+      {
+        "icon": "assets/ui/stamp.png",
+        "head": "★ 오늘 꼭은 맨 위로",
+        "text": "별표한 할 일이 저절로 맨 위로 올라가요."
+      },
+      {
+        "icon": "assets/ui/icon_board.png",
+        "head": "칠판 지우개",
+        "text": "내 낙서는 한 번, 내가 쓴 글은 두 번 문지르면 지워져요."
+      }
+    ]
+  },
+  {
     "version": "0.13.0",
     "title": "함께 보기가 생겼어요!",
     "items": [

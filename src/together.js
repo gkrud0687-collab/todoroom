@@ -29,7 +29,7 @@ export function cleanPlan(p) {
   const num = (v, d) => { v = Math.round(Number(v)); return Number.isFinite(v) && v >= 0 && v <= 1440 ? v : d; };
   const start = num(p.start, base.start); let end = num(p.end, base.end);
   if (end <= start) end = 1440;
-  return { place: p.place === 'office' ? 'office' : 'home', start, end, off: String(p.off || '').replace(/[^0-6]/g, ''), rests: p.rests || {}, since: Number(p.since) };
+  return { place: p.place === 'office' ? 'office' : 'home', start, end, off: String(p.off || '').replace(/[^0-6]/g, ''), rests: p.rests || {}, pills: p.pills || {}, since: Number(p.since) };
 }
 export function worksOn(plan, ts) {
   return !!plan && !plan.off.includes(String(new Date(ts).getDay())) && !plan.rests[dayKey(ts)];
@@ -99,6 +99,8 @@ export function bookState(b, now) {
   const left = daysBetween(now, dayTs(b.goal));
   return left < 0 ? { k: 'late', t: `${-left}일 지남`, left } : { k: 'read', t: left ? `${left}일 남음` : '오늘까지', left };
 }
+// 이번 주(일~토) 날짜 7개
+export const weekDays = (now) => { const s = addDays(now, -new Date(now).getDay()); return Array.from({ length: 7 }, (_, i) => dayKey(addDays(s, i))); };
 export function weekCount(list, uid, now) { // 이번 주(일요일부터) 운동한 날 수
   const from = dayKey(addDays(now, -new Date(now).getDay()));
   return new Set(list.filter((r) => r.uid === uid && r.date >= from && r.date <= dayKey(now)).map((r) => r.date)).size;

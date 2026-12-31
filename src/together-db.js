@@ -40,6 +40,13 @@ export async function setRest(uid, plan, plus, on, now = Date.now()) {
   await update(ref(db, `together/plans/${uid}/rests`), patch);
 }
 
+// 영양제: 하루 한 번 체크. 무엇을 먹는지는 저장하지 않는다. (내 시간 칸 안에 둬서 Firebase 규칙을 안 바꿔도 된다)
+export async function setPill(uid, plan, day, on, now = Date.now()) {
+  const patch = { [day]: on ? true : null }, old = dayKey(addDays(now, -60));
+  for (const k of Object.keys((plan && plan.pills) || {})) if (k < old) patch[k] = null;
+  await update(ref(db, `together/plans/${uid}/pills`), patch);
+}
+
 export async function addTodo(uid, text, todos) {
   text = String(text || '').trim().slice(0, MAX_TEXT); if (!text) return '';
   if (todaysTodos(todos).length >= MAX_TODOS) return `오늘 할 일은 ${MAX_TODOS}개까지 적을 수 있어요`;
