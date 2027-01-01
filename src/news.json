@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.15.0",
+    "title": "못 끝낸 일이 이어져요!",
+    "items": [
+      {
+        "icon": "assets/ui/checkbox_empty.png",
+        "head": "못 끝낸 일은 다음 날로",
+        "text": "날마다 저절로 오늘 할 일에 들어와요. 며칠째인지도 보여요."
+      },
+      {
+        "icon": "assets/ui/icon_calendar.png",
+        "head": "7일이 지나면 박제",
+        "text": "7일 안에 못 끝내면 ‘오래된 것’에 못 한 일로 남아요."
+      },
+      {
+        "icon": "assets/ui/btn_note.png",
+        "head": "코멘트에 날짜",
+        "text": "언제 쓴 코멘트인지 옆에 날짜가 나와요."
+      }
+    ]
+  },
+  {
     "version": "0.14.0",
     "title": "영양제 체크가 생겼어요!",
     "items": [

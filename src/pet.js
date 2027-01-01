@@ -1333,6 +1333,7 @@ async function main() {
   // 팍팍 알림 (할 일 적기, 도장, 밀린 일…). 캐릭터를 숨겨도 뜬다
   const alerts = startAlerts({
     uid, me: myInfo, stage, play, setIgnore,
+    yielded: () => !!yielded,
     blocked: () => yielded || myDndOn() || !!(pomo && pomo.mode === 'focus') || !!me.away,
     off: () => !!config.alertsOff,
     newsSeen: () => !!config.newsSeen,

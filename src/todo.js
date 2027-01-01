@@ -6,7 +6,7 @@ import { sendEvent, sendMail, MOOD_MAX, MEGA_MAX, MEGA_COOLDOWN, THROW_COOLDOWN,
 import { fmtDuration, elapsedOf, RETENTION_MS, RETENTION_DAYS, DAY_MS, dayKey } from './time.js';
 import { applyTodoSeason, SEASON } from './season.js';
 import { setMust } from './together-db.js';
-import { cleanPlan, keepOld } from './together.js';
+import { cleanPlan, keepOld, daysBetween, firstDay } from './together.js';
 
 const $ = (s) => document.querySelector(s);
 const msg = (t) => { $('#msg').textContent = t || ''; };
@@ -125,7 +125,9 @@ function rowFor(item, idx) {
   // ★ 오늘 꼭 할 것 (하루에 하나): 이걸 정하고 전부 끝내야 도장
   const star = has && (item.must || !item.done) ? el('button', { class: 'star' + (item.must ? ' on' : ''), title: item.must ? '오늘 꼭 할 것이에요 (누르면 취소)' : '오늘 꼭 할 것으로 정하기', text: item.must ? '★' : '☆' }) : null;
   if (star) { star.addEventListener('mousedown', (e) => e.preventDefault()); star.addEventListener('click', () => setMust(uid, allTodos, item.id).catch(fail)); }
-  const parts = [cb, ...(star ? [star] : []), input, tm];
+  // 못 끝내고 이어 온 것은 며칠째인지
+  const nth = has && !item.done ? daysBetween(firstDay(item), Date.now()) : 0;
+  const parts = [cb, ...(star ? [star] : []), input, ...(nth > 0 ? [el('span', { class: 'nth', text: `${nth}일째`, title: '못 끝내서 이어 온 할 일' })] : []), tm];
   const ps = pomoState();
   const mine = has && ps && ps.todoId === item.id;
   const pomoOn = mine && ['focus', 'break', 'paused'].includes(ps.mode);

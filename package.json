@@ -1,7 +1,7 @@
 {
   "name": "todo-room",
   "productName": "TodoRoom",
-  "version": "0.14.3",
+  "version": "0.15.0",
   "description": "꼬물이 마을",
   "main": "main.js",
   "private": true,

@@ -118,3 +118,31 @@ test('코멘트 날짜는 모두 날짜로만', () => {
   assert.equal(T.whenText(at(5, 0, 5), now), '1.5'); assert.equal(T.whenText(at(4, 23, 50), now), '1.4');
   assert.equal(T.whenText(at(3, 9), now), '1.3'); assert.equal(T.whenText(new Date(2026, 11, 30, 9).getTime(), now), '26.12.30');
 });
+const moved = (t, now) => { const p = T.movePatch(t, 0, now), o = { ...t, moved: { ...(t.moved || {}) } }; for (const [k, v] of Object.entries(p)) if (k.startsWith('moved/')) o.moved[k.slice(6)] = v; else if (v === null) delete o[k]; else o[k] = v; return o; };
+test('못 끝낸 일: 7일째까지 오래된 것부터, 5개까지만 이어진다', () => {
+  const t = { a: td(4, 11), b: td(5, 11), c: td(3, 11), x: ok(5, 11, 12), q: td(5, 12, { quit: at(5, 13) }), n: td(6, 9) };
+  assert.deepEqual(T.carryList(t, plans.c, at(6, 11)).map((i) => i.id), ['c', 'a', 'b']);
+  assert.deepEqual(T.carryList(t, plans.c, at(6, 11), 3).map((i) => i.id), ['c', 'a']);
+  assert.deepEqual(T.carryList(t, home({ carried: '2027-01-06' }), at(6, 11)), []);
+  assert.deepEqual(T.carryList({ a: td(4, 11) }, plans.c, at(11, 11)).length, 1); // 7일째
+  assert.deepEqual(T.carryList({ a: td(4, 11) }, plans.c, at(12, 11)), []);       // 8일째
+  assert.equal(T.lateItems({ a: td(4, 11) }, plans.c, at(12, 11))[0].old, true);
+  assert.deepEqual(T.carryList({ a: td(8, 11) }, plans.s, at(9, 11)), []);        // 회사원 토요일
+});
+test('이어 온 일을 오후 2시 전에 끝내면 어제 도장도 인정, 지나면 오늘 것만', () => {
+  const y = { a: moved(td(4, 11, { must: true }), at(5, 0, 1)), b: ok(4, 11, 12) };
+  assert.equal(T.dayResult(y, plans.c, at(4, 12)).stamp, false); assert.equal(T.dayResult(y, plans.c, at(4, 12)).must, true);
+  const d = (h) => ({ ...y, a: { ...y.a, done: true, doneAt: at(5, h) } });
+  assert.equal(T.dayResult(d(13), plans.c, at(4, 12)).stamp, true); assert.equal(T.dayResult(d(15), plans.c, at(4, 12)).stamp, false);
+  assert.equal(T.dayResult(d(15), plans.c, at(5, 12)).done, 1); assert.equal(y.a.must, undefined);
+});
+test('이어 온 일도 3일째·7일째·8일째에 알린다, 10일이 지난 것은 조용', () => {
+  let a = td(1, 11); for (const d of [2, 3, 4]) a = moved(a, at(d, 11));
+  const g = (day, item) => run(at(day, 14, 1), { c: { a: item, m: td(day, 11, { must: true }) }, h: { a: td(day, 11) }, s: { a: td(day, 9) }, d: { a: td(day, 9) } }, [`m:${dayKey(at(day, 1))}`, `n:${dayKey(at(day - 1, 1))}`]).show.filter((x) => x.kind === 'late').map((x) => x.top.step);
+  assert.deepEqual(g(4, a), [3]); for (const d of [5, 6, 7, 8]) a = moved(a, at(d, 11));
+  assert.deepEqual(g(8, a), [7]); assert.deepEqual(g(9, a), [8]); assert.deepEqual(g(13, a), []);
+});
+test('이어 온 일을 그만두면 오늘 목록에서 빠지고 원래 날에는 남는다', () => {
+  const a = { ...moved(td(4, 11), at(5, 11)), quit: at(5, 13) };
+  assert.equal(T.dayItems({ a }, at(5, 14)).length, 0); assert.equal(T.dayItems({ a }, at(4, 14)).length, 1);
+});

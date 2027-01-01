@@ -2,7 +2,7 @@
 import { remove, ref } from 'firebase/database';
 import { db, ensureUser, manifest, CHARS, MAX_TODOS, MAX_TEXT, el } from './fb.js';
 import { play, setSoundSettings } from './sound.js';
-import { fmtMin, pastName, whenText, stateOf, worksOn, addDays, dayItems, dayResult, lateItems, quitItems, allStamped, membersOn, deadlineOf, prevWorkday, WHY } from './together.js';
+import { startOfDay, dragging, daysBetween, firstDay, CARRY_DAYS, fmtMin, pastName, whenText, stateOf, worksOn, addDays, dayItems, dayResult, lateItems, quitItems, allStamped, membersOn, deadlineOf, prevWorkday, WHY } from './together.js';
 import { dayKey } from './time.js';
 import * as D from './together-db.js';
 import { initPages } from './pages.js';
@@ -32,6 +32,8 @@ function sayUndo(t) {
 }
 const badge = (owner, id) => { const n = D.talkOf(store, owner, id).length; return n ? el('span', { class: 'n', text: String(n), title: `코멘트 ${n}개` }) : null; };
 
+// 못 끝내고 이어 온 것은 며칠째인지 글 뒤에
+const nth = (t) => { const n = t.done ? 0 : daysBetween(firstDay(t), Date.now()); return n > 0 ? el('em', { class: 'nth', text: ` ${n}일째` }) : null; };
 function stateText(id, st) {
   const p = store.plans[id];
   if (!p) return '';
@@ -52,7 +54,7 @@ function column(id) {
   for (const t of items) {
     const cb = el('button', { class: 'cb', title: mine ? (t.done ? '완료 취소' : '완료') : '' }, el('img', { src: t.done ? 'assets/ui/checkbox_checked.png' : 'assets/ui/checkbox_empty.png', alt: t.done ? '했어요' : '아직' }));
     if (mine) cb.addEventListener('click', () => check(t)); else cb.disabled = true;
-    const tx = el('button', { class: 'tx', title: '눌러서 코멘트 보기' }, el('span', { class: 't', text: t.text }), badge(id, t.id));
+    const tx = el('button', { class: 'tx', title: '눌러서 코멘트 보기' }, el('span', { class: 't' }, t.text, nth(t)), badge(id, t.id));
     tx.addEventListener('click', () => pick(id, t.id));
     let must = t.must ? el(mine ? 'button' : 'span', { class: 'must', text: '오늘 꼭' }) : mine && !t.done && !r.must ? el('button', { class: 'must off', text: '꼭?', title: '오늘 꼭 할 것으로 정하기' }) : null;
     if (must && mine) must.addEventListener('click', () => D.setMust(uid, todos, t.id).catch(fail));
@@ -89,13 +91,14 @@ function column(id) {
 }
 function lateRow(owner, t) {
   const mine = owner === uid;
-  const cb = mine && tab !== 'quit' ? el('button', { class: 'cb', title: '했어요 (완료로 바뀌어요)' }, el('img', { src: 'assets/ui/checkbox_empty.png', alt: '아직' })) : null;
+  const cb = mine && tab === 'new' ? el('button', { class: 'cb', title: '했어요 (완료로 바뀌어요)' }, el('img', { src: 'assets/ui/checkbox_empty.png', alt: '아직' })) : null;
   if (cb) cb.addEventListener('click', () => check(t, true));
   const tx = el('button', { class: 'tx' }, el('span', { class: 't', text: t.text }));
   tx.addEventListener('click', () => pick(owner, t.id));
   return el('div', { class: 'lr' + (isSel(owner, t.id) ? ' sel' : '') }, el('img', { class: 'f', src: face(owner), alt: name(owner), title: name(owner) }), cb, tx,
-    el('span', { class: 'dd', text: tab === 'quit' ? '그만둠' : `${t.days}일째` }), el('span', { class: 'wy' + (t.why ? '' : ' no'), text: WHY[t.why] || '' }), badge(owner, t.id));
+    el('span', { class: 'dd', text: tab === 'quit' ? '그만둠' : tab === 'old' ? `${whenText(firstDay(t), Date.now())} 못 함` : `${t.days}일째` }), mine && tab === 'new' ? toToday(t) : null, el('span', { class: 'wy' + (t.why ? '' : ' no'), text: WHY[t.why] || '' }), badge(owner, t.id));
 }
+const toToday = (t) => { const b = el('button', { class: 'tt', text: '오늘로', title: '오늘 할 일에 넣기' }); b.addEventListener('click', async () => { try { say(await D.moveTodo(uid, store.todos[uid], t, 0) || '오늘 할 일에 넣었어요'); } catch (e) { fail(e); } }); return b; };
 function renderLate() {
   const now = Date.now(), all = { new: [], old: [], quit: [] };
   for (const id of ids()) {
@@ -109,7 +112,7 @@ function renderLate() {
     b.addEventListener('click', () => { tab = k; render(); }); tabs.append(b);
   }
   const box = $('#late'), y = box.scrollTop; box.textContent = '';
-  if (!all[tab].length) box.append(el('div', { class: 'emp', text: { new: '밀린 일이 없어요. 최고!', old: '7일 넘게 밀린 일이 없어요', quit: '그만둔 일이 없어요' }[tab] }));
+  if (!all[tab].length) box.append(el('div', { class: 'emp', text: { new: ids().some((id) => dragging(store.todos[id], store.plans[id], now).length > lateItems(store.todos[id], store.plans[id], now).length) ? '못 끝낸 일은 오늘 할 일로 이어졌어요' : '밀린 일이 없어요. 최고!', old: '못 한 일로 박제된 것이 없어요', quit: '그만둔 일이 없어요' }[tab] }));
   for (const [id, t] of all[tab]) box.append(lateRow(id, t));
   box.scrollTop = y;
 }
@@ -121,17 +124,20 @@ function renderTalk() {
   if (!t) { $('#talkTitle').textContent = '코멘트'; box.append(el('div', { class: 'emp', text: '할 일을 누르면 코멘트를 남길 수 있어요' })); return; }
   $('#talkTitle').textContent = `${name(sel.owner)} · ${t.text}`; $('#talkTitle').title = t.text;
   const today = dayKey(Date.now()) === dayKey(Number(t.createdAt)), future = Number(t.createdAt) > Date.now();
-  if (sel.owner === uid && !t.done) {
+  const days = daysBetween(firstDay(t), Date.now()), drag = days > 0 && !future; // 못 끝내고 끌고 있는 것
+  const fixed = !today && !future && !t.done && !t.quit && days > CARRY_DAYS;     // 7일이 지나 못 한 일로 굳은 것
+  if (fixed) acts.append(el('span', { class: 'fx', text: `7일 안에 못 끝내서 ‘못 한 일’로 남았어요` }));
+  else if (sel.owner === uid && !t.done) {
     if (t.quit) acts.append(act('다시 하기로', async () => { const why = await D.moveTodo(uid, store.todos[uid], t, 0); if (why) return why; await D.setQuit(uid, t, false); tab = 'new'; }));
     else {
-      if (!today && !future) acts.append(act('오늘 다시', () => D.moveTodo(uid, store.todos[uid], t, 0)));
+      if (!today && !future) acts.append(act('오늘로', () => D.moveTodo(uid, store.todos[uid], t, 0)));
       if (!future) acts.append(act('내일로', async () => { const why = await D.moveTodo(uid, store.todos[uid], t, 1); return why || '내일 할 일로 옮겼어요'; }));
-      if (!today && !future) acts.append(act('그만두기', () => D.setQuit(uid, t, true)));
-      if (!today && !future) acts.append(el('i', { class: 'br' }), el('span', { class: 'why', text: '왜 밀렸어?' }));
-      if (!today && !future) for (const [k, label] of Object.entries(WHY)) acts.append(act(label, () => D.setWhy(uid, t, t.why === k ? null : k), t.why === k));
+      if (drag) acts.append(act('그만두기', () => D.setQuit(uid, t, true)));
+      if (drag) acts.append(el('i', { class: 'br' }), el('span', { class: 'why', text: '왜 밀렸어?' }));
+      if (drag) for (const [k, label] of Object.entries(WHY)) acts.append(act(label, () => D.setWhy(uid, t, t.why === k ? null : k), t.why === k));
     }
   }
-  if (sel.owner === uid && !t.done && !future && (!today || t.quit)) { // 잘못 적은 것·시험 삼아 적은 것: 두 번 눌러 지우기
+  if (sel.owner === uid && !t.done && !future && !fixed && (drag || t.quit)) { // 잘못 적은 것·시험 삼아 적은 것: 두 번 눌러 지우기
     const b = act('지우기', async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 지울까?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '지우기'; } }, 3000); return ''; } await D.trashTodo(uid, t); sel = null; render(); return '지웠어요. 하루 동안 휴지통에 있어요'; });
     const br = acts.querySelector('.br'); acts.insertBefore(b, br);
   }
@@ -154,7 +160,7 @@ function renderTop() {
   else {
     const on = membersOn(store.users, store.plans, now), res = on.map((id) => dayResult(store.todos[id], store.plans[id], now));
     const mine = dayResult(store.todos[uid], p, now), prev = prevWorkday(p, now);
-    const y = lateItems(store.todos[uid], p, now).filter((t) => dayKey(Number(t.createdAt)) === dayKey(prev)).length;
+    const y = startOfDay(prev) < startOfDay(p.since) ? 0 : dayItems(store.todos[uid], prev).filter((t) => !t.done && !t.quit).length;
     if (allStamped(store.users, store.plans, store.todos, now)) text = '오늘 모두 참 잘했어요!';
     else if (mine.n && !mine.must) text = '오늘 꼭 할 것 하나를 골라야 도장을 받을 수 있어요';
     else if (y && now < deadlineOf(p, prev)) text = `${pastName(prev, now)} 못 한 것 ${y}개는 오후 2시까지 체크하면 인정돼요`;

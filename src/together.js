@@ -34,7 +34,7 @@ export function cleanPlan(p) {
   const num = (v, d) => { v = Math.round(Number(v)); return Number.isFinite(v) && v >= 0 && v <= 1440 ? v : d; };
   const start = num(p.start, base.start); let end = num(p.end, base.end);
   if (end <= start) end = 1440;
-  return { place: p.place === 'office' ? 'office' : 'home', start, end, off: String(p.off || '').replace(/[^0-6]/g, ''), rests: p.rests || {}, pills: p.pills || {}, since: Number(p.since) };
+  return { place: p.place === 'office' ? 'office' : 'home', start, end, off: String(p.off || '').replace(/[^0-6]/g, ''), rests: p.rests || {}, pills: p.pills || {}, carried: p.carried || '', since: Number(p.since) };
 }
 export function worksOn(plan, ts) {
   return !!plan && !plan.off.includes(String(new Date(ts).getDay())) && !plan.rests[dayKey(ts)];
@@ -51,12 +51,13 @@ export function prevWorkday(plan, ts) { let t = addDays(ts, -1); for (let i = 0;
 
 export const listOf = (obj) => Object.entries(obj || {}).filter(([, t]) => t && typeof t.text === 'string').map(([id, t]) => ({ id, ...t }));
 
-// 그날 하기로 한 것들. 날짜를 바꾼 것(moved)은 원래 날에는 '못 한 것'으로 남는다.
+// 그날 하기로 한 것들. 못 끝내고 다음 날로 넘긴 것(moved)도 원래 날에 남는다.
+// 넘긴 날에 그만두기로 한 것은 그날 목록에서 뺀다.
 export function dayItems(todos, ts) {
   const key = dayKey(ts);
   return listOf(todos).flatMap((t) => {
-    if (dayKey(Number(t.createdAt)) === key) return [t];
-    if (t.moved && t.moved[key]) return [{ ...t, done: false, gone: true }];
+    if (dayKey(Number(t.createdAt)) === key) return t.quit && dayKey(Number(t.quit)) === key ? [] : [t];
+    if (t.moved && t.moved[key]) return [{ ...t, gone: true, must: t.moved[key] === 'must' }];
     return [];
   }).sort((a, b) => a.createdAt - b.createdAt);
 }
@@ -66,9 +67,9 @@ export function deadlineOf(plan, ts) { const d = new Date(plan ? nextWorkday(pla
 export function dayResult(todos, plan, ts) {
   const items = dayItems(todos, ts);
   const until = deadlineOf(plan, ts);
-  const ok = (t) => !!t.done && !t.gone && (!t.doneAt || Number(t.doneAt) <= until);
+  const ok = (t) => !!t.done && (!t.doneAt || Number(t.doneAt) <= until);
   const done = items.filter(ok);
-  const must = items.some((t) => t.must && !t.gone);
+  const must = items.some((t) => t.must);
   return { n: items.length, done: done.length, must, stamp: items.length > 0 && must && done.length === items.length, at: Math.max(0, ...items.map((t) => Number(t.doneAt) || 0)) };
 }
 export function membersOn(users, plans, ts) {
@@ -79,13 +80,24 @@ export function allStamped(users, plans, todos, ts) {
   return ids.length >= 2 && ids.every((id) => dayResult(todos[id], plans[id], ts).stamp);
 }
 
-// 밀린 일: 함께 보기를 쓰기 시작한 날(since)부터 센다 → 업데이트하자마자 옛날 것이 쏟아지지 않게
-export function lateItems(todos, plan, now) {
+// 못 끝낸 일은 7일째까지 날마다 '오늘 할 일'로 저절로 이어지고(carryList), 그 뒤에는 '못 한 일'로 굳는다(old).
+// 함께 보기를 쓰기 시작한 날(since)부터 센다 → 업데이트하자마자 옛날 것이 쏟아지지 않게
+export const CARRY_DAYS = 7;
+export const firstDay = (t) => Number(t.firstAt) || Number(t.createdAt);
+// 아직 못 끝낸 채 하루 넘게 끌고 있는 것 전부 (오늘 할 일로 이어 온 것도 포함)
+export function dragging(todos, plan, now) {
   if (!plan) return [];
-  const today = startOfDay(now), from = startOfDay(plan.since);
-  return listOf(todos).filter((t) => !t.done && !t.quit && Number(t.createdAt) < today && Number(t.createdAt) >= from)
-    .map((t) => ({ ...t, days: daysBetween(Number(t.firstAt) || Number(t.createdAt), now), old: daysBetween(Number(t.createdAt), now) > 7 }))
-    .sort((a, b) => b.days - a.days);
+  const end = addDays(now, 1), from = startOfDay(plan.since);
+  return listOf(todos).filter((t) => !t.done && !t.quit && Number(t.createdAt) < end && Number(t.createdAt) >= from)
+    .map((t) => ({ ...t, days: daysBetween(firstDay(t), now) })).map((t) => ({ ...t, old: t.days > CARRY_DAYS }))
+    .filter((t) => t.days > 0).sort((a, b) => b.days - a.days);
+}
+// 그중 오늘 할 일에 없는 것 = '밀린 일' 칸
+export const lateItems = (todos, plan, now) => dragging(todos, plan, now).filter((t) => Number(t.createdAt) < startOfDay(now));
+// 오늘로 이어 올 것: 오래된 것부터, 오늘 할 일이 max개가 될 때까지만
+export function carryList(todos, plan, now, max = 5) {
+  if (!worksOn(plan, now) || plan.carried === dayKey(now)) return [];
+  return lateItems(todos, plan, now).filter((t) => !t.old).slice(0, Math.max(0, max - dayItems(todos, now).length));
 }
 export const quitItems = (todos) => listOf(todos).filter((t) => t.quit && !t.done).sort((a, b) => b.quit - a.quit);
 // 15일 정리에서 남겨 둘 것 (아직 밀려 있는 일)
@@ -93,8 +105,8 @@ export const keepOld = (t, plan) => !!plan && !t.done && !t.quit && Number(t.cre
 
 // 날짜 바꾸기 (0 = 오늘, 1 = 내일)
 export function movePatch(t, plus, now) {
-  const from = Number(t.createdAt);
-  return { createdAt: plus ? addDays(now, plus) + 60000 : now, firstAt: Number(t.firstAt) || from, [`moved/${dayKey(from)}`]: true, runningSince: null, must: null };
+  const from = Number(t.createdAt), at = plus ? addDays(now, plus) + 60000 : now;
+  return { createdAt: at, firstAt: firstDay(t), ...(dayKey(at) === dayKey(from) ? {} : { [`moved/${dayKey(from)}`]: t.must ? 'must' : true, must: null }), runningSince: null };
 }
 
 // ---------- 책·운동 ----------
@@ -112,7 +124,7 @@ export function weekCount(list, uid, now) { // 이번 주(일요일부터) 운�
 }
 
 // ---------- 알림 ----------
-export const LATE_STEPS = [30, 21, 14, 7, 3];
+export const LATE_STEPS = [8, 7, 3]; // 3일째, 7일째(마지막 날), 8일째(못 한 일로 굳음)
 const FRESH = 30 * 60000;
 // c = { now, uid, users, plans, todos, online, fired:Set, nudge }  →  { show:[...], skip:[keys] }
 // show: 지금 띄울 것, skip: 띄우지 않고 지나간 것으로 적어 둘 것
@@ -150,7 +162,8 @@ export function dueAlerts(c) {
   if (!fired.has(mk)) {
     const rows = !fired.has(`n:${dayKey(prev)}`) && startOfDay(prev) >= startOfDay(me.since) ? board(prev) : [];
     const some = rows.some((r) => r.n);
-    if (!mine.n || some) show.push({ key: mk, kind: 'morning', empty: !mine.n, rows: some ? rows : [], day: prev, lateOk: lateItems(todos[uid], me, now).some((t) => dayKey(t.createdAt) === dayKey(prev)) && now < deadlineOf(me, prev) });
+    const carried = dragging(todos[uid], me, now).filter((t) => Number(t.createdAt) >= startOfDay(now)).length;
+    if (!mine.n || some || carried) show.push({ key: mk, kind: 'morning', empty: !mine.n, rows: some ? rows : [], day: prev, carried, lateOk: startOfDay(prev) >= startOfDay(me.since) && dayItems(todos[uid], prev).some((t) => !t.done && !t.quit) && now < deadlineOf(me, prev) });
     else skip.push(mk);
   }
   const empty = friends.filter((id) => !fired.has(`e:${today}:${id}`) && stateOf(plans[id], now) === 'on' && startOfDay(plans[id].since) <= startOfDay(now) && m >= plans[id].start + GRACE_MIN && !res(id, now).n);
@@ -174,12 +187,12 @@ export function dueAlerts(c) {
     if (!fired.has(nk)) { if (rows.some((r) => r.n)) show.push({ key: nk, kind: 'night', rows, left: mine.n - mine.done }); else skip.push(nk); }
     else if (m >= 21 * 60 + 30 && !fired.has(`${nk}:2`)) { if (mine.n > mine.done && m < 22 * 60 + 30) show.push({ key: `${nk}:2`, kind: 'night2', left: mine.n - mine.done }); else skip.push(`${nk}:2`); }
   }
-  // 3일 넘게 밀린 일 (3·7·14·21·30일째에 한 번씩, 오후 2시부터 / 시작이 더 늦으면 그때)
+  // 3일 넘게 끄는 일 (3·7·8일째에 한 번씩, 오후 2시부터 / 시작이 더 늦으면 그때)
   if (m >= Math.max(14 * 60, me.start)) {
     const hits = [];
-    for (const id of [uid, ...friends]) for (const t of lateItems(todos[id], plans[id], now)) {
-      const step = LATE_STEPS.find((s) => t.days >= s); if (!step) continue;
-      const k = `o:${id}:${t.id}:${step}`; if (!fired.has(k)) hits.push({ k, id, name: name(id), text: t.text, days: t.days, todo: t.id });
+    for (const id of [uid, ...friends]) for (const t of dragging(todos[id], plans[id], now)) {
+      const step = t.days > 10 ? 0 : LATE_STEPS.find((s) => t.days >= s); if (!step) continue;
+      const k = `o:${id}:${t.id}:${step}`; if (!fired.has(k)) hits.push({ k, id, name: name(id), text: t.text, days: t.days, todo: t.id, step });
     }
     if (hits.length) { hits.sort((a, b) => b.days - a.days); show.push({ key: hits[0].k, keys: hits.map((h) => h.k), kind: 'late', top: hits[0], more: hits.length - 1 }); }
   }

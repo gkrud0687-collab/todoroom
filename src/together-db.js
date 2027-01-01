@@ -3,7 +3,7 @@ import { ref, onValue, push, update, set, get, runTransaction, serverTimestamp }
 import { db, todaysTodos, MAX_TODOS, MAX_TEXT } from './fb.js';
 import { sendEvent, sendMail, monthKey, dndActive } from './events.js';
 import { elapsedOf, dayKey } from './time.js';
-import { cleanPlan, movePatch, addDays, startOfDay, stateOf, TALK_MAX, DEFAULT_PLANS } from './together.js';
+import { cleanPlan, movePatch, carryList, worksOn, addDays, startOfDay, stateOf, TALK_MAX, DEFAULT_PLANS } from './together.js';
 
 // store = { users, plans, todos, talk, online, ready, denied }. onChange 는 바뀔 때마다 부른다.
 export function watchTogether(onChange) {
@@ -72,10 +72,19 @@ export async function setMust(uid, todos, id) { // 하루에 하나만
 export async function moveTodo(uid, todos, t, plus) {
   const now = Date.now();
   const day = startOfDay(addDays(now, plus)), next = addDays(day, 1);
-  const n = Object.values(todos).filter((x) => x && Number(x.createdAt) >= day && Number(x.createdAt) < next).length;
+  const n = Object.values(todos).filter((x) => x && !x.quit && Number(x.createdAt) >= day && Number(x.createdAt) < next).length;
   if (n >= MAX_TODOS) return `${plus ? '내일' : '오늘'} 할 일이 벌써 ${MAX_TODOS}개예요. 하나를 먼저 정리해 주세요`;
   await update(ref(db, `todos/${uid}/${t.id}`), movePatch(t, plus, now));
   return '';
+}
+// 못 끝낸 일을 오늘 할 일로 이어 오기. 하루에 한 번 (두 컴퓨터여도 한 번이 되게 날짜를 같이 적는다)
+export async function carryOver(uid, store, now = Date.now()) {
+  const plan = store.plans[uid], today = dayKey(now);
+  if (!plan || plan.carried === today || !worksOn(plan, now)) return 0;
+  const list = carryList(store.todos[uid] || {}, plan, now, MAX_TODOS), patch = { [`together/plans/${uid}/carried`]: today };
+  list.forEach((t, i) => { const p = movePatch(t, 0, now + i); delete p.runningSince; for (const [k, v] of Object.entries(p)) patch[`todos/${uid}/${t.id}/${k}`] = v; });
+  await update(ref(db), patch);
+  return list.length;
 }
 // 기록 없이 지우기. 할 일 창의 ×와 같이 휴지통에 하루 남는다
 export const trashTodo = (uid, t) => update(ref(db), { [`todos/${uid}/${t.id}`]: null, [`trash/${uid}/${t.id}`]: { text: String(t.text || ''), done: !!t.done, createdAt: Number(t.createdAt) || Date.now(), deletedAt: Date.now(), reason: '함께 보기에서 지움' } });

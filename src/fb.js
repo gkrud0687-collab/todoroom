@@ -42,7 +42,7 @@ export function todaysTodos(obj) {
   const s = startOfToday(); const e = new Date(s); e.setDate(e.getDate() + 1); // 내일로 옮긴 것은 내일
   return Object.entries(obj || {})
     .map(([id, t]) => ({ id, ...t }))
-    .filter((t) => t && typeof t.text === 'string' && Number(t.createdAt) >= s && Number(t.createdAt) < e.getTime())
+    .filter((t) => t && typeof t.text === 'string' && !t.quit && Number(t.createdAt) >= s && Number(t.createdAt) < e.getTime())
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(0, MAX_TODOS)
     .sort((a, b) => !!b.must - !!a.must); // ★ 오늘 꼭 할 것이 맨 위, 나머지는 적은 순서

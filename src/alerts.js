@@ -2,7 +2,7 @@
 //   내 캐릭터가 보이면 짧은 알림은 말풍선, 숨겼거나 회사 모드면 오른쪽 위 카드
 import { onValue, update, ref } from 'firebase/database';
 import { db, el, manifest } from './fb.js';
-import { dueAlerts, allStamped, stateOf, dayResult, prevWorkday, startOfDay, fmtMin, pastName, dayItems, LATE_STEPS } from './together.js';
+import { worksOn, dueAlerts, allStamped, stateOf, dayResult, prevWorkday, startOfDay, fmtMin, pastName, dayItems, LATE_STEPS } from './together.js';
 import { dayKey } from './time.js';
 import * as D from './together-db.js';
 
@@ -14,6 +14,7 @@ const SNOOZE = 30 * 60000;
 // ctx: { uid, me, stage, play, setIgnore, blocked(), off(), bubbleHost(), newsOpen() }
 export function startAlerts(ctx) {
   const { uid } = ctx;
+  let carrying = false;
   let store = null, books = [], mail = {}, side = null, bubble = null, started = false;
   const shown = new Map();   // key -> { box, a }
   const mailShown = new Set(), daySaved = {};
@@ -64,7 +65,7 @@ export function startAlerts(ctx) {
     const nm = (id) => (id === uid ? '나' : a.name);
     switch (a.kind) {
       case 'morning': {
-        const head = el('div', { class: 'ah', text: a.empty ? '오늘 할 일 적자!' : `${pastName(a.day, now())} 결과가 나왔어` });
+        const head = el('div', { class: 'ah', text: a.empty ? '오늘 할 일 적자!' : a.carried ? `못 끝낸 ${a.carried}개, 오늘로 이어 왔어!` : `${pastName(a.day, now())} 결과가 나왔어` });
         const parts = [head];
         if (a.rows.length) parts.push(el('div', { class: 'as1', text: `${pastName(a.day, now())} 결과` }), table(a.rows, true));
         if (a.lateOk) parts.push(el('div', { class: 'as1', text: `${pastName(a.day, now())} 끝낸 게 있으면 오후 2시까지 체크해도 돼` }));
@@ -84,8 +85,8 @@ export function startAlerts(ctx) {
       case 'late': {
         const mine = a.top.id === uid, hideText = office();
         const more = a.more ? `\n말고도 ${a.more}개 더` : '';
-        put(a, [line([a.top.id], hideText ? (mine ? '밀린 일이 있어' : `${a.top.name} 밀린 일이 있대`) : `${mine ? '내' : a.top.name} ‘${a.top.text}’${more}\n`, hideText ? '' : `${a.top.days}일째 밀리는 중`),
-          btns(mine ? open(a, '정리하기', { owner: uid, id: a.top.todo }) : poke(a, [a.top.id], a.top.text), mine ? null : open(a, '한마디 하기', { owner: a.top.id, id: a.top.todo }), ok(a, '닫기'))]);
+        put(a, [line([a.top.id], hideText ? (mine ? '밀린 일이 있어' : `${a.top.name} 밀린 일이 있대`) : `${mine ? '내' : a.top.name} ‘${a.top.text}’${more}\n`, hideText ? '' : a.top.step === 8 ? '7일이 지나서 못 한 일로 박제됐어' : a.top.step === 7 ? '7일째! 내일이면 못 한 일로 박제' : `${a.top.days}일째 못 끝내는 중`),
+          btns(mine ? open(a, a.top.step === 8 ? '보기' : '정리하기', { owner: uid, id: a.top.todo }) : a.top.step === 8 ? null : poke(a, [a.top.id], a.top.text), mine ? null : open(a, '한마디 하기', { owner: a.top.id, id: a.top.todo }), ok(a, '닫기'))]);
         sound('megaphone', true); break;
       }
       case 'again': {
@@ -122,7 +123,7 @@ export function startAlerts(ctx) {
       else if (a.kind === 'empty' && a.ids.every((id) => dayItems(store.todos[id], now()).length)) close(key);
       else if ((a.kind === 'wrap' || a.kind === 'night2') && mine.n === mine.done) close(key);
       else if (a.kind === 'book' && a.what !== 'done') { const b = books.find((v) => a.key.startsWith(`b:${v.id}:`)); if (!b || b.done) close(key); }
-      else if (a.kind === 'late') { const t = (store.todos[a.top.id] || {})[a.top.todo]; if (!t || t.done || t.quit || startOfDay(Number(t.createdAt)) >= startOfDay(now())) close(key); }
+      else if (a.kind === 'late') { const t = (store.todos[a.top.id] || {})[a.top.todo]; if (!t || t.done || t.quit) close(key); }
       else if (a.day0 && a.day0 !== today && a.kind !== 'talk') close(key);
       else if (st === 'rest' && ['morning', 'again', 'empty', 'must', 'late'].includes(a.kind)) close(key);
     }
@@ -153,6 +154,11 @@ export function startAlerts(ctx) {
   function tick() {
     if (!store || !store.ready || store.denied) return;
     const p = plan(), blocked = ctx.blocked();
+    // 못 끝낸 일 이어 오기: 알림을 꺼 두었거나 방해 금지여도 한다 (다른 컴퓨터에서 쓰는 중일 때만 그쪽에 맡긴다)
+    if (p && !ctx.yielded() && !carrying && p.carried !== dayKey(now()) && worksOn(p, now())) {
+      carrying = true; D.carryOver(uid, store, now()).then((n) => { if (n) window.api.log('carry', `못 끝낸 일 ${n}개를 오늘로 이어 옴`); carrying = false; soon(); }).catch((e) => { console.error(e); setTimeout(() => { carrying = false; }, 60000); });
+    }
+    if (carrying && !ctx.off()) return;
     if (ctx.off()) { for (const k of [...shown.keys()]) close(k); return; }
     if (!p) {
       const key = `q:${dayKey(now())}`;
