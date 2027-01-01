@@ -1,6 +1,7 @@
-// 계절 꾸미기 스위치. 12월이 끝나면 SEASON 을 null 로 바꾸면 창 꾸미기가 모두 꺼져요.
-// (캐릭터 소품은 src/acc.json 의 active 로 따로 켜고 꺼요)
-export const SEASON = 'xmas';
+// 계절 꾸미기 스위치. 컴퓨터 날짜가 12월이면 저절로 켜지고, 1월 1일이 되면 저절로 꺼진다.
+// (캐릭터 소품도 같이. 12월에도 소품만 빼려면 src/acc.json 의 active 를 false 로)
+// 켜 둔 채 달이 바뀌면 할 일 창과 캐릭터 창이 스스로 새로고침해서 바뀐다.
+export const SEASON = new Date().getMonth() === 11 ? 'xmas' : null;
 
 // 할 일 창: 빨간 테두리 + 크림색 종이 + 트리 장식 + 내리는 눈
 export function applyTodoSeason(doc = document) {

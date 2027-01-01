@@ -71,7 +71,7 @@ class Pet {
     this.stuck = el('img', { class: 'stuck', alt: '', draggable: 'false' });
     this.dizzy = el('img', { class: 'dizzy', src: 'assets/props/hit_effect_dizzy.png', alt: '', draggable: 'false' });
     this.drops = el('img', { class: 'drops', src: 'assets/props/wet_drops.png', alt: '', draggable: 'false' });
-    this.accInfo = ACC && ACC.active && ACC.chars && ACC.chars[char];
+    this.accInfo = SEASON === 'xmas' && ACC && ACC.active && ACC.chars && ACC.chars[char];
     this.acc = el('img', { class: 'spr acc', alt: '', draggable: 'false' });
     if (this.accInfo) { this.acc.src = this.accInfo.front; this.accSrc = this.accInfo.front; } else this.acc.style.display = 'none';
     this.hit = el('div', { class: 'hit', title: me ? '클릭: 신나요! · 두 번 클릭: 할 일 창 · 꾹 눌러 옮기기 · 오른쪽 클릭: 메뉴' : `${name} · 클릭: 오늘 할 일, 던지기, 축하하기` });
